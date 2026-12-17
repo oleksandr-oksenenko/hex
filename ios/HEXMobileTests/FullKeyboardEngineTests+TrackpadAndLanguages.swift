@@ -298,7 +298,7 @@ extension FullKeyboardEngineTests {
             view.engine.touchEnded(id: id, at: CGPoint(x: cell.midX, y: cell.midY))
         }
         for character in ["с", "і", "м"] { press(character) }
-        press("ʼ")
+        hold("є", pick: "ʼ")
         press("я")
         hold("г", pick: "ґ")
         hold("і", pick: "ї")
@@ -327,7 +327,7 @@ extension FullKeyboardEngineTests {
         XCTAssertEqual(view.engine.language, .russian)
         view.switchLanguage(by: 1)
         XCTAssertEqual(view.engine.language, .ukrainian)
-        for key in russian.keys where key.row < 2 && key.character != nil && key.character != "ы" && key.character != "э" {
+        for key in russian.keys where key.character != nil && key.character != "ы" && key.character != "э" {
             XCTAssertEqual(view.engine.layout.key(key.kind)?.frame, key.frame, key.label)
         }
         var id = 300

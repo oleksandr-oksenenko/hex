@@ -854,7 +854,7 @@ final class KeyboardLayoutTests: XCTestCase {
             .polish: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
             .romanian: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
             .russian: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"],
-            .ukrainian: ["йцукенгшщзх", "фівапролджє", "ячсмитьбюʼ"],
+            .ukrainian: ["йцукенгшщзх", "фівапролджє", "ячсмитьбю"],
             .greek: ["ερτυθιοπ´", "ασδφγηξκλ", "ζχψωβνμ"],
             .serbianLatin: ["qwertzuiop", "asdfghjkl", "yxcvbnm"],
             .czech: ["qwertzuiop", "asdfghjkl´", "yxcvbnmˇ"],
@@ -1734,10 +1734,10 @@ final class KeyboardLayoutTests: XCTestCase {
         }
     }
 
-    /// Hex UA keeps Ukrainian compact on every iOS: rows 1 and 2 the familiar eleven keys, as wide
-    /// as Russian's and wider than Apple's iOS 27 twelve-key rows (a 30 pt keycap at 402 pt, not
-    /// 27), and row 3 Russian's nine letters and ʼ, a little narrower, between shift and delete one
-    /// letter wide. The bottom row and the 123 and #+= pages are English's (ʼ where English has ').
+    /// Hex UA keeps Ukrainian compact on every iOS: the familiar 11, 11 and 9 keys, each as wide as
+    /// Russian's and wider than Apple's iOS 27 twelve-key rows (a 30 pt keycap at 402 pt, not 27),
+    /// shift and delete one letter wide, the bottom row and the 123 and #+= pages English's (ʼ where
+    /// English has ').
     func testUkrainianStaysCompactOnEveryIOS() {
         let running = KeyboardLanguage.systemMajorVersion
         defer { KeyboardLanguage.systemMajorVersion = running }
@@ -1747,7 +1747,7 @@ final class KeyboardLayoutTests: XCTestCase {
         ]
         for version in [26, 27] {
             KeyboardLanguage.systemMajorVersion = version
-            XCTAssertEqual(KeyboardLanguage.ukrainian.letterRows.map(\.count), [11, 11, 10])
+            XCTAssertEqual(KeyboardLanguage.ukrainian.letterRows.map(\.count), [11, 11, 9])
             for (width, orientation, inset) in cases {
                 let layout = KeyboardLayout(width: width, orientation: orientation, horizontalInset: inset, language: .ukrainian)
                 let russian = KeyboardLayout(width: width, orientation: orientation, horizontalInset: inset, language: .russian)
@@ -1755,23 +1755,14 @@ final class KeyboardLayoutTests: XCTestCase {
                 let m = layout.metrics
                 let label = "iOS \(version) \(width)pt \(orientation)"
                 XCTAssertEqual(layout.characterWidth, (width - 2 * inset - 2 * m.side - 10 * m.gap) / 11, accuracy: 0.001, label)
-                for row in [0, 1, 3] {
-                    XCTAssertEqual(layout.keys.filter { $0.row == row }.map(\.frame), russian.keys.filter { $0.row == row }.map(\.frame), label)
-                }
+                XCTAssertEqual(layout.keys.map(\.frame), russian.keys.map(\.frame), label)
                 for row in 0..<2 {
                     XCTAssertEqual(layout.keys.filter { $0.row == row }.count, 11, label)
                 }
-                let row3 = layout.keys.filter { $0.row == 2 && $0.character != nil }.sorted { $0.frame.minX < $1.frame.minX }
-                XCTAssertEqual(row3.map { $0.character! }.joined(), "ячсмитьбюʼ", label)
-                let shift = layout.key(.shift)!.frame, delete = layout.key(.delete)!.frame
-                XCTAssertEqual(shift.width, russian.key(.shift)!.frame.width, accuracy: 0.001, label)
-                XCTAssertEqual(delete.minX, russian.key(.delete)!.frame.minX, accuracy: 0.001, label)
-                XCTAssertEqual(delete.width, russian.key(.delete)!.frame.width, accuracy: 0.001, label)
-                XCTAssertEqual(shift.width, layout.characterWidth, accuracy: 0.5, "\(label): shift one letter wide")
-                XCTAssertEqual(row3.first!.frame.minX - shift.maxX, m.gap, accuracy: 0.001, label)
-                XCTAssertEqual(delete.minX - row3.last!.frame.maxX, m.gap, accuracy: 0.001, label)
-                XCTAssertGreaterThan(row3[0].frame.width, layout.characterWidth * 0.85, label)
-                for letter in ["ї", "ґ"] { XCTAssertNil(layout.key(.character(letter)), "\(label) \(letter) is held") }
+                XCTAssertEqual(layout.keys.filter { $0.row == 2 && $0.character != nil }.count, 9, label)
+                XCTAssertEqual(layout.key(.shift)!.frame.width, layout.characterWidth, accuracy: 0.001, label)
+                XCTAssertEqual(layout.key(.delete)!.frame.width, layout.characterWidth, accuracy: 0.001, label)
+                for letter in ["ї", "ґ", "ʼ"] { XCTAssertNil(layout.key(.character(letter)), "\(label) \(letter) is held") }
                 XCTAssertEqual(
                     layout.keys.filter { $0.row == 3 }.map(\.frame),
                     english.keys.filter { $0.row == 3 }.map(\.frame),
@@ -1779,7 +1770,7 @@ final class KeyboardLayoutTests: XCTestCase {
                 )
             }
             let pro = KeyboardLayout(width: 402, language: .ukrainian)
-            print("Ukrainian iOS \(version) 402 pt: keycap \(pro.characterWidth) pt, row 3 \(pro.key(.character("ʼ"))!.frame.width) pt, shift \(pro.key(.shift)!.frame.width) pt")
+            print("Ukrainian iOS \(version) 402 pt: keycap \(pro.characterWidth) pt, й at \(pro.key(.character("й"))!.frame.minX), х ends \(pro.key(.character("х"))!.frame.maxX)")
             XCTAssertGreaterThan(pro.characterWidth, 29)
             for layer in [KeyboardLayer.numbers, .symbols] {
                 let ukrainian = KeyboardLayout(width: 402, layer: layer, language: .ukrainian).keys
@@ -1896,7 +1887,7 @@ final class KeyboardLayoutTests: XCTestCase {
         let running = KeyboardLanguage.systemMajorVersion
         defer { KeyboardLanguage.systemMajorVersion = running }
         KeyboardLanguage.systemMajorVersion = 26
-        XCTAssertEqual(KeyboardLanguage.ukrainian.letterRows.map { $0.joined() }, ["йцукенгшщзх", "фівапролджє", "ячсмитьбюʼ"])
+        XCTAssertEqual(KeyboardLanguage.ukrainian.letterRows.map { $0.joined() }, ["йцукенгшщзх", "фівапролджє", "ячсмитьбю"])
         let cases: [(CGFloat, KeyboardOrientation, CGFloat)] = [
             (375, .portrait, 0), (390, .portrait, 0), (402, .portrait, 0), (440, .portrait, 0),
             (844, .landscape, 47), (956, .landscape, 60),
@@ -1905,21 +1896,15 @@ final class KeyboardLayoutTests: XCTestCase {
             let label = "\(width)pt \(orientation)"
             let ukrainian = KeyboardLayout(width: width, orientation: orientation, horizontalInset: inset, language: .ukrainian)
             let russian = KeyboardLayout(width: width, orientation: orientation, horizontalInset: inset, language: .russian)
-            for row in [0, 1, 3] {
-                XCTAssertEqual(ukrainian.keys.filter { $0.row == row }.map(\.frame), russian.keys.filter { $0.row == row }.map(\.frame), label)
-            }
-            for key in russian.keys where key.row < 2 {
+            XCTAssertEqual(ukrainian.keys.map(\.frame), russian.keys.map(\.frame), label)
+            for key in russian.keys {
                 guard let character = key.character else { continue }
                 let own = ["ы": "і", "э": "є"][character] ?? character
                 XCTAssertEqual(ukrainian.key(.character(own))?.frame, key.frame, "\(label) \(own)")
             }
-            for kind in [KeyKind.shift, .delete] {
-                let mine = ukrainian.key(kind)!.frame, theirs = russian.key(kind)!.frame
-                XCTAssertEqual(mine.minX, theirs.minX, accuracy: 0.001, label)
-                XCTAssertEqual(mine.width, theirs.width, accuracy: 0.001, label)
-            }
-            for letter in ["ї", "ґ"] { XCTAssertNil(ukrainian.key(.character(letter)), "\(label) \(letter) is held") }
-            XCTAssertNotNil(ukrainian.key(.character("ʼ")), "\(label): Hex UA's ʼ key ends row 3")
+            XCTAssertEqual(ukrainian.key(.shift)?.frame, russian.key(.shift)?.frame, label)
+            XCTAssertEqual(ukrainian.key(.delete)?.frame, russian.key(.delete)?.frame, label)
+            for letter in ["ї", "ґ", "ʼ"] { XCTAssertNil(ukrainian.key(.character(letter)), "\(label) \(letter) is held") }
         }
         // Apple's 390 pt iPhone 12 (iOS 26.5): row 1 runs from 4.7 to 387.7 pt, 11 keys.
         let twelve = KeyboardLayout(width: 390, language: .ukrainian)
@@ -1928,7 +1913,7 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertEqual(AccentCatalog.options(for: "і", uppercase: false, language: .ukrainian), ["і", "ї"])
         XCTAssertEqual(AccentCatalog.options(for: "І", uppercase: true, language: .ukrainian), ["І", "Ї"])
         XCTAssertEqual(AccentCatalog.options(for: "г", uppercase: false, language: .ukrainian), ["г", "ґ"])
-        for letter in KeyboardLanguage.ukrainian.letterRows.joined() where !["і", "г", "є", "ʼ"].contains(letter) {
+        for letter in KeyboardLanguage.ukrainian.letterRows.joined() where !["і", "г", "є"].contains(letter) {
             XCTAssertNil(AccentCatalog.options(for: letter, uppercase: false, language: .ukrainian), letter)
         }
         XCTAssertEqual(AccentCatalog.options(for: "ʼ", uppercase: false, language: .ukrainian), ["ʼ", "'", "’", "‘", "`"], "the 123 page's ʼ")
@@ -1942,7 +1927,7 @@ final class KeyboardLayoutTests: XCTestCase {
         }
         // Hex UA keeps these rows on iOS 27 too (`testUkrainianStaysCompactOnEveryIOS`).
         KeyboardLanguage.systemMajorVersion = 27
-        XCTAssertEqual(KeyboardLanguage.ukrainian.letterRows.map { $0.joined() }, ["йцукенгшщзх", "фівапролджє", "ячсмитьбюʼ"])
+        XCTAssertEqual(KeyboardLanguage.ukrainian.letterRows.map { $0.joined() }, ["йцукенгшщзх", "фівапролджє", "ячсмитьбю"])
         XCTAssertEqual(AccentCatalog.options(for: "і", uppercase: false, language: .ukrainian), ["і", "ї"])
     }
 
@@ -2323,7 +2308,7 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertEqual(AccentCatalog.options(for: "і", uppercase: false, language: .ukrainian), ["і", "ї"])
         XCTAssertEqual(AccentCatalog.options(for: "г", uppercase: false, language: .ukrainian), ["г", "ґ"])
         XCTAssertEqual(AccentCatalog.options(for: "є", uppercase: false, language: .ukrainian), ["є", "ʼ"])
-        for letter in KeyboardLanguage.ukrainian.letterRows.joined() where !["і", "г", "є", "ʼ"].contains(letter) {
+        for letter in KeyboardLanguage.ukrainian.letterRows.joined() where !["і", "г", "є"].contains(letter) {
             XCTAssertNil(AccentCatalog.options(for: letter, uppercase: false, language: .ukrainian), letter)
         }
         XCTAssertEqual(AccentCatalog.options(for: "$", uppercase: false, language: .ukrainian)?.last, "₴")

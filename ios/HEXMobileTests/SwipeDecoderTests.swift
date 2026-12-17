@@ -53,8 +53,8 @@ final class SwipeDecoderTests: XCTestCase {
         XCTAssertEqual(Set(read("esta", es, keys).prefix(2)), ["esta", "está"], "one path, both readings")
     }
 
-    /// Hex UA swipes Ukrainian by default on its compact rows on every iOS (ї and ґ held on і and
-    /// г; ʼ has a key at row 3's end, but a swipe never needs to visit it). A swipe never visits
+    /// Hex UA swipes Ukrainian by default on its compact 11, 11 and 9 rows on every iOS (no ї, ґ or
+    /// ʼ key: ї and ґ are held on і and г, and ʼ is never typed). A swipe never visits
     /// ʼ: one through м-я-с-о reads "мʼясо". Off the keys' centres, the commonest words still
     /// read first at least nine times in ten.
     func testUkrainianSwipesReadTheirWordsWithAndWithoutTheirOwnKeys() throws {
@@ -67,7 +67,7 @@ final class SwipeDecoderTests: XCTestCase {
         for version in [27, 26] {
             KeyboardLanguage.systemMajorVersion = version
             let (uk, keys) = try decoder(.ukrainian)
-            XCTAssertNotNil(keys.centres["ʼ"], "Hex UA's ʼ key ends row 3 on iOS \(version)")
+            XCTAssertNil(keys.centres["ʼ"], "Hex UA keeps the compact rows on iOS \(version)")
             var first = 0, total = 0
             for off in [CGVector.zero, CGVector(dx: 0, dy: keys.pitch.height * 0.25), CGVector(dx: -keys.pitch.width / 5, dy: keys.pitch.height / 5)] {
                 for word in words {
