@@ -205,8 +205,10 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
     nonisolated(unsafe) static var systemMajorVersion = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
 
     /// Apple's Ukrainian keyboard has twelve keys in rows 1 and 2 from iOS 27 (iOS 27.0 and 27.2
-    /// simulators) and Russian's eleven before it (iOS 26.2 to 26.5 simulators, black box).
-    static var ukrainianHasTwelveKeys: Bool { systemMajorVersion >= 27 }
+    /// simulators) and Russian's eleven before it (iOS 26.2 to 26.5 simulators, black box). Hex UA
+    /// keeps the compact eleven, eleven and nine on every iOS: wider keys, with ї held on і, ґ on г
+    /// and ʼ on є (where iOS 27 puts its ʼ key), the 123 page and put back by autocorrect.
+    static var ukrainianHasTwelveKeys: Bool { false }
 
     /// The three letter rows on `letters` (Settings › Keyboard › Languages › Layout), lowercase,
     /// or on the language's own layout where it doesn't offer `letters`. Rows 1 and 2 may hold
@@ -600,6 +602,7 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
             [
                 "і": ["і", "ї"],
                 "г": ["г", "ґ"],
+                "є": ["є", "ʼ"],
                 "ʼ": ["ʼ", "'", "’", "‘", "`"],
             ]
         case .greek:

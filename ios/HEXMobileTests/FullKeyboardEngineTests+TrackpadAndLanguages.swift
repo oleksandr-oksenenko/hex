@@ -297,9 +297,12 @@ extension FullKeyboardEngineTests {
             view.engine.touchMoved(id: id, to: CGPoint(x: cell.midX, y: cell.midY))
             view.engine.touchEnded(id: id, at: CGPoint(x: cell.midX, y: cell.midY))
         }
-        for character in ["с", "і", "м", "ʼ", "я", "ґ", "ї"] { press(character) }
-        hold("ʼ", pick: "’")
-        XCTAssertEqual(field.text, "сімʼяґї’")
+        for character in ["с", "і", "м"] { press(character) }
+        hold("є", pick: "ʼ")
+        press("я")
+        hold("г", pick: "ґ")
+        hold("і", pick: "ї")
+        XCTAssertEqual(field.text, "сімʼяґї")
         view.switchLanguage(by: 1)
         XCTAssertEqual(view.engine.language, .english)
         XCTAssertEqual(view.plane.spaceLabel, "English")

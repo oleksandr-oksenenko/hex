@@ -406,7 +406,7 @@ extension FullKeyboardEngineTests {
                 return true
             }
             // Russian and Ukrainian have no Latin letters: press their own а and hold their own
-            // е (Ukrainian's ʼ, its only key with long-press options); Greek its α and ε; Korean
+            // е (Ukrainian's і, which holds ї); Greek its α and ε; Korean
             // its ㅂ (Hangul holds nothing).
             let first = language == .korean ? "ㅂ" : language == .greek ? "α" : language.isLatin ? "a" : "а"
             for (id, kind) in [KeyKind.character(first), .space, .delete].enumerated() {
@@ -418,7 +418,7 @@ extension FullKeyboardEngineTests {
             // Serbian's and Romanian's e hold nothing, as on the system keyboard; Serbian's c
             // holds č and ć, Romanian's s ș. Czech's e opens with ě before e, so its r (ř).
             let held: String = switch language {
-            case .ukrainian: "ʼ"
+            case .ukrainian: "і"
             case .russian: "е"
             case .serbianLatin: "c"
             case .romanian: "s"

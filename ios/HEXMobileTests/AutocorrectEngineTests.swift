@@ -48,6 +48,21 @@ final class AutocorrectEngineTests: XCTestCase {
                 tap(.character(ch.lowercased()))
             } else if ch == " " {
                 tap(.space)
+            } else if let held = ["ї": "і", "ґ": "г"][ch], engine.layout.key(.character(String(ch))) == nil {
+                // Held on its base key on Ukrainian's compact rows: pick it from the menu.
+                let key = engine.layout.key(.character(held))!
+                engine.touchBegan(id: 1, at: CGPoint(x: key.frame.midX, y: key.frame.midY))
+                XCTAssertTrue(engine.openAccentMenuIfEligible(forTouch: 1))
+                let menu = engine.activeAccentMenu!
+                let cell = menu.cellFrames[menu.options.firstIndex(of: String(ch))!]
+                engine.touchMoved(id: 1, to: CGPoint(x: cell.midX, y: cell.midY))
+                engine.touchEnded(id: 1, at: CGPoint(x: cell.midX, y: cell.midY))
+                now += 0.45
+            } else if engine.layout.key(.character(String(ch))) == nil, ch == "\u{02BC}" {
+                // Ukrainian's compact rows have no ʼ key: the 123 page's, then back to the letters.
+                tap(.layerSwitch(.numbers))
+                tap(.character(String(ch)))
+                if engine.layout.layer != .letters { tap(.layerSwitch(.letters)) }
             } else {
                 tap(.character(String(ch)))
             }
