@@ -380,9 +380,12 @@ built by `scripts/build-ukrainian-model.py` from six Leipzig Corpora Collection 
 uk_UA Hunspell dictionary (dict_uk) accepts the word (Settings › Acknowledgements). The model spells
 the apostrophe ʼ (U+02BC), the letter iOS 27's Ukrainian key types, and the decoder reads it as an
 apostrophe (`TypingDecoderModel.apostropheCode`): never typed, so "мясо" reads "мʼясо", and a
-swipe never visits it. Hex UA draws Ukrainian's compact rows on every iOS (11, 11 and 9 keys, 29.9 pt
-keycaps on a 402 pt iPhone, Russian's frames), not iOS 27's twelve-key rows: ї is held on і, ґ on г
-and ʼ on є (where iOS 27 puts its ʼ key), and the 123 page keeps its ʼ. ' and ’ (the 123 page, a contact saved as "Мар'яна") read as ʼ
+swipe never visits it. Hex UA draws Ukrainian's compact rows on every iOS, not iOS 27's twelve-key
+rows: rows 1 and 2 are eleven keys (29.9 pt keycaps on a 402 pt iPhone, Russian's frames), and row 3
+is Russian's nine letters and a ʼ key, 26.3 pt each, between shift and delete one letter wide (a row
+too long for full-size shift and delete narrows its letters, `KeyboardLayout.buildKeys`). ї is held
+on і, ґ on г, ʼ also on є, and the 123 page keeps its ʼ. A word typed with the ʼ key isn't read by
+the spatial decoder, which reads only words typed without it; the word lists know it. ' and ’ (the 123 page, a contact saved as "Мар'яна") read as ʼ
 everywhere a word is looked up (`TypingDecoderModel.encode`, `HexOwnWords.knows`). ї and ґ are read
 from і and г, where they are held; й has its own key. On a synthetic held-out replay
 (2,000 Tatoeba sentences typed with Gaussian noise on the iOS 26 rows, ї and ґ typed on і and г and

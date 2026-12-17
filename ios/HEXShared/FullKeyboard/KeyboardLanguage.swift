@@ -206,8 +206,8 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
 
     /// Apple's Ukrainian keyboard has twelve keys in rows 1 and 2 from iOS 27 (iOS 27.0 and 27.2
     /// simulators) and Russian's eleven before it (iOS 26.2 to 26.5 simulators, black box). Hex UA
-    /// keeps the compact eleven, eleven and nine on every iOS: wider keys, with ї held on і, ґ on г
-    /// and ʼ on є (where iOS 27 puts its ʼ key), the 123 page and put back by autocorrect.
+    /// keeps the compact eleven and eleven on every iOS, with ʼ ending row 3: wider keys, with ї held
+    /// on і and ґ on г, and ʼ also held on є and on the 123 page.
     static var ukrainianHasTwelveKeys: Bool { false }
 
     /// The three letter rows on `letters` (Settings › Keyboard › Languages › Layout), lowercase,
@@ -318,7 +318,8 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         // simulators): Russian's rows with і for ы and є for э, every shared letter where
         // Russian's is. Either way shift and delete are one letter wide.
         case .ukrainian where Self.ukrainianHasTwelveKeys: ["йцукенгшщзхї", "фівапролджєʼ", "ячсмитьбюґ"]
-        case .ukrainian: ["йцукенгшщзх", "фівапролджє", "ячсмитьбю"]
+        // Hex UA: the compact rows on every iOS, with ʼ after ю.
+        case .ukrainian: ["йцукенгшщзх", "фівапролджє", "ячсмитьбюʼ"]
         // The standard Greek layout in the rows the iPhone's own Greek keyboard shows (iOS 27.2
         // simulator): no ; or ς keys (; is on the 123 page, ς on a held σ), so row 1 is nine
         // keys ending in the tonos key ´, over row 2's nine.

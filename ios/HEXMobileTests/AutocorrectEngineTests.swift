@@ -933,10 +933,11 @@ final class AutocorrectEngineTests: XCTestCase {
         try useDecoder(.ukrainian)
         XCTAssertEqual(engine.autocorrect.decoder?.model.language, "uk")
         XCTAssertTrue(engine.autocorrect.readsTaps)
-        for word in ["мясо", "обєкт", "дякуб", "сьогодеі", "іх", "харків", "привіт", "ми", "будемо", "вдома"] {
+        XCTAssertNotNil(engine.layout.key(.character("ʼ")), "Hex UA's ʼ key")
+        for word in ["мясо", "обєкт", "дякуб", "сьогодеі", "іх", "харків", "привіт", "ми", "будемо", "вдома", "пʼять", "сімʼя"] {
             typeTaps(word)
         }
-        XCTAssertEqual(target.text, "мʼясо обʼєкт дякую сьогодні їх Харків привіт ми будемо вдома ")
+        XCTAssertEqual(target.text, "мʼясо обʼєкт дякую сьогодні їх Харків привіт ми будемо вдома пʼять сімʼя ")
         XCTAssertEqual(engine.autocorrect.decoder?.model.nextWords(after: "будь", allowing: { _ in true }).first, "ласка")
     }
 

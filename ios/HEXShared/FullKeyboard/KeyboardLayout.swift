@@ -1128,10 +1128,15 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         // Row 3: shift (or the symbol-page switch), the middle keys, delete. A letter row too
         // long for full-size shift and delete (Russian's nine) narrows them to fit instead, as
         // Apple's Russian keyboard does; every other layout keeps them at `modW`.
+        // A row too long even for that (Hex UA's Ukrainian ten, ʼ last) keeps shift and delete one
+        // letter wide and narrows its letters instead.
         let middle = rows[2]
-        let row3ModW = layer == .letters
-            ? min(modW, (innerWidth - 2 * m.side - CGFloat(middle.count) * lw - CGFloat(middle.count + 1) * m.gap) / 2)
-            : modW
+        let fitted = (innerWidth - 2 * m.side - CGFloat(middle.count) * lw - CGFloat(middle.count + 1) * m.gap) / 2
+        let squeezed = layer == .letters && fitted < min(modW, lw) - 0.5
+        let row3ModW = layer == .letters ? (squeezed ? min(modW, lw) : min(modW, fitted)) : modW
+        let row3LW = squeezed
+            ? (innerWidth - 2 * m.side - 2 * row3ModW - CGFloat(middle.count + 1) * m.gap) / CGFloat(middle.count)
+            : lw
         if !dvorak {
             switch layer {
             case .letters:
@@ -1142,7 +1147,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
                 add(.layerSwitch(.numbers), row: 2, x: left, w: modW, label: "123")
             }
             if layer == .letters {
-                addCharacters(middle, row: 2, startX: centredStart(count: middle.count, keyWidth: lw), keyWidth: lw)
+                addCharacters(middle, row: 2, startX: centredStart(count: middle.count, keyWidth: row3LW), keyWidth: row3LW)
             } else {
                 // Apple's punctuation row: five wide keys aligned to the s..k columns between modifiers.
                 let edgeGap = 1.5 * (lw + m.gap) - modW
