@@ -127,14 +127,18 @@ nonisolated struct HexOwnWords: Sendable {
     /// a capital, with how often they do (50–100).
     var capitals: HexWordList?
 
-    /// Whether `word` is one, case-folded ("Żółw" is "żółw"; lists are lowercase) and with ’ read
-    /// as '; a name typed all lowercase isn't ("paris"), its capitalised form is ("Paris"). The
-    /// list lookups allocate nothing; folding a word with a capital or a ’ copies it.
+    /// Whether `word` is one, case-folded ("Żółw" is "żółw"; lists are lowercase) and with any
+    /// apostrophe read as the one the lists spell (' in French, ʼ in Ukrainian: "м'ясо" is
+    /// "мʼясо"); a name typed all lowercase isn't ("paris"), its capitalised form is ("Paris"). The
+    /// list lookups allocate nothing; folding a word with a capital or another apostrophe copies it.
     func knows(_ word: String) -> Bool {
         guard !word.isEmpty else { return true }
         let typedLower = !word.contains(where: \.isUppercase)
         var lower = typedLower ? word : word.lowercased()
-        if lower.contains("\u{2019}") { lower = lower.replacingOccurrences(of: "\u{2019}", with: "'") }
+        let apostrophe = model.apostropheCode.map { model.characters[Int($0)] } ?? "'"
+        if lower.contains(where: { $0 != apostrophe && TypingDecoderModel.apostrophes.contains($0) }) {
+            lower = String(lower.map { TypingDecoderModel.apostrophes.contains($0) ? apostrophe : $0 })
+        }
         let share = capitals?.value(of: lower)
         if typedLower, lower.count >= 2, let share, share >= Self.nameShare { return false }
         return model.index(of: lower) != nil || list.contains(lower) || share != nil

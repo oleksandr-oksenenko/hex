@@ -481,12 +481,12 @@ extension FullKeyboardEngineTests {
             }
         }
 
-        // Explicit false: narrows back to English and Spanish only.
+        // Explicit false: narrows back to English, Spanish and Ukrainian (Hex UA's own) only.
         settings.swipeMoreLanguages = false
         for language in KeyboardLanguage.allCases {
             view.languageOverride = language
             view.syncSettings()
-            XCTAssertEqual(view.plane.swipe != nil, language == .english || language == .spanish, "off \(language.rawValue)")
+            XCTAssertEqual(view.plane.swipe != nil, [.english, .spanish, .ukrainian].contains(language), "off \(language.rawValue)")
             if let swipe = view.plane.swipe {
                 XCTAssertEqual(swipe.model.language, language.rawValue)
             }

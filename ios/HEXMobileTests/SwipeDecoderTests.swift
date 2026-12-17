@@ -53,6 +53,39 @@ final class SwipeDecoderTests: XCTestCase {
         XCTAssertEqual(Set(read("esta", es, keys).prefix(2)), ["esta", "está"], "one path, both readings")
     }
 
+    /// Hex UA swipes Ukrainian by default, on iOS 27's twelve-key ЙЦУКЕН and on the rows before
+    /// it (no ї, ґ or ʼ key: they're held on і and г, and ʼ is never typed). A swipe never visits
+    /// ʼ: one through м-я-с-о reads "мʼясо". Off the keys' centres, the commonest words still
+    /// read first at least nine times in ten.
+    func testUkrainianSwipesReadTheirWordsWithAndWithoutTheirOwnKeys() throws {
+        XCTAssertTrue(KeyboardLanguage.ukrainian.supportsSwipeTyping)
+        let running = KeyboardLanguage.systemMajorVersion
+        defer { KeyboardLanguage.systemMajorVersion = running }
+        let words = ["привіт", "дякую", "будь", "ласка", "сьогодні", "завтра", "добре", "коли", "мене", "тебе",
+                     "зараз", "хочу", "можна", "треба", "люблю", "роботи", "україна", "київ", "їжа", "пʼять",
+                     "мʼясо", "обʼєкт", "сімʼя", "ґанок", "їхати", "думаю", "вечері", "напишу", "телефон", "знаю"]
+        for version in [27, 26] {
+            KeyboardLanguage.systemMajorVersion = version
+            let (uk, keys) = try decoder(.ukrainian)
+            XCTAssertEqual(keys.centres["ʼ"] != nil, version >= 27)
+            var first = 0, total = 0
+            for off in [CGVector.zero, CGVector(dx: 0, dy: keys.pitch.height * 0.25), CGVector(dx: -keys.pitch.width / 5, dy: keys.pitch.height / 5)] {
+                for word in words {
+                    let read = read(word.replacingOccurrences(of: "ʼ", with: ""), uk, keys, offset: off)
+                    total += 1
+                    first += read.first == word ? 1 : 0
+                    if off == .zero, ["привіт", "дякую", "мʼясо", "пʼять", "сьогодні"].contains(word) {
+                        XCTAssertEqual(read.first, word, "iOS \(version)")
+                    }
+                }
+            }
+            print("Ukrainian swipes, iOS \(version) rows: \(first)/\(total) read first")
+            XCTAssertGreaterThanOrEqual(Double(first) / Double(total), 0.9, "iOS \(version)")
+        }
+        let (uk, keys) = try decoder(.ukrainian)
+        XCTAssertEqual(read("ласка", uk, keys, after: "будь").first, "ласка")
+    }
+
     /// Settings › Labs › Swipe typing in more languages reads French (France), German
     /// and Polish on their own layouts too: an accented letter is read on its base letter's
     /// key, and French's AZERTY and German's QWERTZ are the keys as drawn.
@@ -913,11 +946,12 @@ final class SwipeDecoderTests: XCTestCase {
 /// Swipes for tests: straight strokes through the centres of a word's keys.
 enum SwipePath {
     /// Through the centres of `word`'s keys on `keys` (an accented letter on its base
-    /// letter's key, an apostrophe on none), a point every `step` points, moved by `offset`.
+    /// letter's key, Ukrainian ґ on г's, an apostrophe on none), a point every `step` points,
+    /// moved by `offset`.
     static func through(_ word: String, keys: TypingDecoder.Keys, offset: CGVector = .zero, step: CGFloat = 6) -> [CGPoint] {
         var centres: [CGPoint] = []
         for letter in word.lowercased() where letter != "'" {
-            let base = String(letter).decomposedStringWithCanonicalMapping.unicodeScalars.first.map(Character.init)
+            let base = letter == "ґ" ? "г" : String(letter).decomposedStringWithCanonicalMapping.unicodeScalars.first.map(Character.init)
             guard let centre = keys.centres[letter] ?? base.flatMap({ keys.centres[$0] }) else { continue }
             if centres.last != centre { centres.append(centre) }
         }

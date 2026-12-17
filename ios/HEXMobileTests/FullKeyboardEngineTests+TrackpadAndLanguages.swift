@@ -274,7 +274,7 @@ extension FullKeyboardEngineTests {
         XCTAssertEqual(view.engine.language, .ukrainian)
         XCTAssertEqual(view.plane.spaceLabel, "Українська")
         XCTAssertNil(view.engine.partnerLanguage)
-        XCTAssertNil(view.engine.autocorrect.decoder, "no Ukrainian typing model: the dictionary engine")
+        XCTAssertEqual(view.engine.autocorrect.decoder?.model.language, "uk", "Ukrainian reads its own typing model")
         XCTAssertEqual(settings.keyboardDictationLanguage(), "uk-UA")
         XCTAssertEqual(picked, [], "Automatic already follows")
         var id = 300

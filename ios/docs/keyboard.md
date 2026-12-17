@@ -266,7 +266,7 @@ with Autocorrect on). Stored as `experiments.spatialAutocorrect` from when it wa
 experiment off by default: unset or true is on, false off, so testers who turned it
 off keep it off. A noisy-channel decoder
 (`TypingDecoder`) replaces `UITextChecker`'s one-edit guesses on space and in the
-strip for English, Spanish, French (France), Polish, Italian, Portuguese and Norwegian Bokmål:
+strip for English, Spanish, French (France), Polish, Italian, Portuguese, Norwegian Bokmål and Ukrainian:
 each tap is scored against every letter with a 2D
 Gaussian around the key (shifted by Learn how I type's tap offsets when it has 20
 or more taps on a letter), words are found with a beam search over a memory-mapped
@@ -308,7 +308,7 @@ scattered over the model's list (`TypingDecoder.tieOrder`), so it is as arbitrar
 before but the same every time. The list's own order would be the same every time too,
 but always keeps the words that sort first ("toma" over "tomo").
 Shortcuts, learned fixes, contractions, and words you kept still come first. Other
-layouts (Svenska, Deutsch, Français (Canada), Français (Suisse), Română, Nederlands, Русский, Українська, Ελληνικά) keep the dictionary
+layouts (Svenska, Deutsch, Français (Canada), Français (Suisse), Română, Nederlands, Русский, Ελληνικά) keep the dictionary
 engine in their own language, and Srpski (no iOS dictionary) none, never the English
 model, except as bilingual autocorrect's second language (below). The
 models (`HEXKeyboard/TypingModel/en.hextm` and `es.hextm`, about 3.6 MB each) are
@@ -372,6 +372,21 @@ their capital: of the names typed all lowercase, 10.65% come out capitalised (0%
 phone's dictionary on the simulator, which has no Polish word data, and 0% without the list).
 With English as the second language, Polish makes 85.0% fewer errors (86.4% alone: English
 takes "cos", "troche", "beda" as its words) and English is unchanged.
+
+Ukrainian (Hex UA) reads `uk.hextm` (150,000 words, 184,081 pairs, 34 letters, 3.60 MB),
+`uk.validb` (290,531 words outside the model, 965,138 bytes) and `uk.capitals` (11,066 words),
+built by `scripts/build-ukrainian-model.py` from six Leipzig Corpora Collection downloads (news
+2022-2024, newscrawl 2018, web 2019, Wikipedia 2021; 81.6M words) and kept only where LibreOffice's
+uk_UA Hunspell dictionary (dict_uk) accepts the word (Settings › Acknowledgements). The model spells
+the apostrophe ʼ (U+02BC), the letter iOS 27's Ukrainian key types, and the decoder reads it as an
+apostrophe (`TypingDecoderModel.apostropheCode`): never typed, so "мясо" reads "мʼясо", and a
+swipe never visits its key. ' and ’ (the 123 page, a contact saved as "Мар'яна") read as ʼ
+everywhere a word is looked up (`TypingDecoderModel.encode`, `HexOwnWords.knows`). ї and ґ are read
+from і and г, where they are held before iOS 27; й has its own key. On a synthetic held-out replay
+(2,000 Tatoeba sentences typed with Gaussian noise on the iOS 26 rows, ї and ґ typed on і and г and
+ʼ left out) it makes 81.86% fewer word errors than the raw taps (15.49% to 2.81% WER); typed at the key centres,
+99.69% of words come out right, with 48 of 54 left-out ʼ and 195 of 205 ї and ґ put back. Swipe
+typing reads Ukrainian by default.
 
 ## German spatial autocorrect (Settings › Labs › German spatial autocorrect)
 
@@ -619,7 +634,7 @@ alone. A word it may not offer, typed in full, is never corrected (as on Android
 On by default (stored as
 `experiments.swipeTyping` from when it was an experiment off by default: unset or true
 is on, false off, so testers who turned it off keep it off), for the
-English and Spanish layouts (every other layout keeps a drag as a slide to
+English, Spanish and Ukrainian layouts (every other layout keeps a drag as a slide to
 another key), and with Settings › Labs › Swipe typing in more languages on
 (`experiments.swipeMoreLanguages`, off by default) for every language with a typing
 model too: French (France), Polish, Italian, Portuguese, Norwegian Bokmål, and German while Spatial autocorrect and German

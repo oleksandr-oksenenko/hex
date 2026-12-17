@@ -450,10 +450,11 @@ final class SwipeTyping {
 }
 
 extension KeyboardLanguage {
-    /// Swipe typing's default layouts, English and Spanish. Another language swipes too with a
-    /// typing model when Settings › Labs › Swipe typing in more languages is on
-    /// (`FullKeyboardSettings.swipesIn`); elsewhere a drag stays a slide to another key.
-    var supportsSwipeTyping: Bool { self == .english || self == .spanish }
+    /// Swipe typing's default layouts, English, Spanish and Ukrainian (Hex UA's own language).
+    /// Another language swipes too with a typing model when Settings › Labs › Swipe typing in
+    /// more languages is on (`FullKeyboardSettings.swipesIn`); elsewhere a drag stays a slide to
+    /// another key.
+    var supportsSwipeTyping: Bool { self == .english || self == .spanish || self == .ukrainian }
 }
 
 /// The light trail behind a swiping finger: the last `tail` seconds of its path, which

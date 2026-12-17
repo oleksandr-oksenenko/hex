@@ -66,7 +66,8 @@ nonisolated final class TypingDecoderModel: @unchecked Sendable {
         self.codes = codes
         self.characters = characters
         self.baseCodes = baseCodes
-        self.apostropheCode = codes["'"]
+        // English and French spell it ', Ukrainian ʼ (U+02BC, the letter its keyboard types).
+        self.apostropheCode = codes["'"] ?? codes["\u{02BC}"]
         self.wordCount = words
         self.bigramCount = bigrams
         self.offsetsAt = offsetsAt
@@ -106,11 +107,15 @@ nonisolated final class TypingDecoderModel: @unchecked Sendable {
         return body(UnsafeRawBufferPointer(start: base.advanced(by: blobAt + s), count: start(i + 1) - s))
     }
 
-    /// The word's letter codes, or nil when it has a letter the model doesn't.
+    /// The characters read as the model's apostrophe when the model spells it with another.
+    static let apostrophes: Set<Character> = ["'", "\u{2019}", "\u{02BC}"]
+
+    /// The word's letter codes, or nil when it has a letter the model doesn't. Any apostrophe
+    /// (' ’ ʼ) reads as the model's own: a contact saved as "Мар'яна" is Ukrainian's "марʼяна".
     func encode(_ word: String) -> [UInt8]? {
         var out: [UInt8] = []
         for c in word {
-            guard let code = codes[c] else { return nil }
+            guard let code = codes[c] ?? (Self.apostrophes.contains(c) ? apostropheCode : nil) else { return nil }
             out.append(code)
         }
         return out
@@ -360,7 +365,7 @@ extension TypingDecoder {
         init(_ words: [String], model: TypingDecoderModel) {
             var byCodes: [[UInt8]: String] = [:]
             for word in words {
-                guard word.count >= 2, word.allSatisfy({ $0.isLetter || $0 == "'" }),
+                guard word.count >= 2, word.allSatisfy({ $0.isLetter || TypingDecoderModel.apostrophes.contains($0) }),
                       let encoded = model.encode(word.lowercased()) else { continue }
                 if byCodes[encoded] == nil { byCodes[encoded] = word }
             }

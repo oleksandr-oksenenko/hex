@@ -272,10 +272,40 @@ struct AcknowledgementsView: View {
         ),
     ]
 
-    /// The entries the app shows: Polish's once the keyboard bundles its model (`pl.hextm`).
+    /// The entries the app shows: Polish's and Ukrainian's once the keyboard bundles their models
+    /// (`pl.hextm`, `uk.hextm`).
     static var shown: [Entry] {
-        entries + (keyboardBundles("pl.hextm") ? polishEntries : [])
+        entries + (keyboardBundles("pl.hextm") ? polishEntries : []) + (keyboardBundles("uk.hextm") ? ukrainianEntries : [])
     }
+
+    /// Ukrainian's typing model (`scripts/build-ukrainian-model.py`, its inputs in `UK_INPUTS`
+    /// and `DICT_INPUTS`).
+    static let ukrainianEntries: [Entry] = [
+        Entry(
+            title: "Ukrainian word data",
+            body: """
+            Ukrainian keyboard language model (uk.hextm), capitalization list (uk.capitals) and \
+            validity list (uk.validb): word and word-pair counts from the Leipzig Corpora Collection's \
+            downloadable Ukrainian corpora (ukr_news_2022 to 2024, ukr_newscrawl_2018, ukr-ua_web_2019 and \
+            ukr_wikipedia_2021, 1M sentences each), Leipzig University and the Saxon Academy of Sciences and \
+            Humanities in Leipzig: D. Goldhahn, T. Eckart and U. Quasthoff, Building Large Monolingual \
+            Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages, LREC 2012. \
+            https://wortschatz-leipzig.de/en/download \
+            Under Creative Commons Attribution 4.0 International: \
+            https://creativecommons.org/licenses/by/4.0/ Hex keeps only the words the dictionary below \
+            accepts and stores the frequencies rounded.
+            """
+        ),
+        Entry(
+            title: "Ukrainian spelling dictionary",
+            body: """
+            Ukrainian words are checked against the Ukrainian spelling dictionary for LibreOffice \
+            (uk_UA, based on the dict_uk project, github.com/brown-uk/dict_uk) by Andriy Rysin and \
+            contributors, used under the Mozilla Public License 1.1 \
+            (github.com/LibreOffice/dictionaries/tree/master/uk_UA).
+            """
+        ),
+    ]
 
     private static func keyboardBundles(_ file: String) -> Bool {
         guard let plugins = Bundle.main.builtInPlugInsURL else { return false }

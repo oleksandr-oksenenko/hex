@@ -884,6 +884,47 @@ final class AutocorrectEngineTests: XCTestCase {
         XCTAssertEqual(target.text, "Привіт як справи мʼясо їжак єнот ґанок дякую сімʼя на і ")
     }
 
+    /// Hex UA's Ukrainian model (`uk.hextm`, `scripts/build-ukrainian-model.py`) spells the
+    /// apostrophe ʼ (U+02BC), as iOS 27's Ukrainian key types it: never typed, so a word typed
+    /// without it reads with it, and ' or ’ from the 123 page or a contact reads as it.
+    func testUkrainianModelReadsEveryApostropheAsItsOwn() throws {
+        let model = try XCTUnwrap(TypingDecoderModel.bundled("uk"))
+        XCTAssertEqual(model.language, "uk")
+        XCTAssertEqual(model.apostropheCode.map { model.characters[Int($0)] }, "\u{02BC}")
+        XCTAssertNotNil(model.index(of: "мʼясо"))
+        XCTAssertEqual(model.index(of: "м'ясо"), model.index(of: "мʼясо"))
+        XCTAssertEqual(model.index(of: "м\u{2019}ясо"), model.index(of: "мʼясо"))
+        XCTAssertNil(model.index(of: "мясо"), "no apostrophe is a misspelling")
+        XCTAssertEqual(model.baseCodes[Int(model.codes["ї"]!)], model.codes["і"], "ї is held on і before iOS 27")
+        XCTAssertEqual(model.baseCodes[Int(model.codes["ґ"]!)], model.codes["г"], "ґ is held on г")
+        XCTAssertEqual(model.baseCodes[Int(model.codes["й"]!)], model.codes["й"], "й has its own key")
+        let own = try XCTUnwrap(HexWordList.bundled("uk"))
+        let words = HexOwnWords(language: "uk", model: model, list: own, capitals: HexWordList.bundled("uk", "capitals"))
+        for word in ["мʼясо", "м'ясо", "м’ясо", "Обʼєкт", "пʼятниця"] {
+            XCTAssertTrue(words.knows(word), word)
+        }
+        XCTAssertFalse(words.knows("мясо"))
+        XCTAssertFalse(words.knows("харків"), "a name typed all lowercase")
+        XCTAssertTrue(words.knows("Харків"))
+        let contacts = TypingDecoder.UserWords(["Мар'яна", "Обʼєднання"], model: model)
+        XCTAssertNotNil(contacts.index(of: model.encode("марʼяна")!), "a contact's ' reads as ʼ")
+        XCTAssertEqual(contacts.wordCount, 2)
+    }
+
+    /// Spatial autocorrect and the strip read Ukrainian taps with its model: a missed ʼ goes
+    /// back, a neighbour key's slip is fixed, і typed for ї reads as ї, a name typed in
+    /// lowercase takes its capital, and words that are words stay.
+    func testUkrainianSpatialAutocorrectReadsTapsWithItsModel() throws {
+        try useDecoder(.ukrainian)
+        XCTAssertEqual(engine.autocorrect.decoder?.model.language, "uk")
+        XCTAssertTrue(engine.autocorrect.readsTaps)
+        for word in ["мясо", "обєкт", "дякуб", "сьогодеі", "іх", "харків", "привіт", "ми", "будемо", "вдома"] {
+            typeTaps(word)
+        }
+        XCTAssertEqual(target.text, "мʼясо обʼєкт дякую сьогодні їх Харків привіт ми будемо вдома ")
+        XCTAssertEqual(engine.autocorrect.decoder?.model.nextWords(after: "будь", allowing: { _ in true }).first, "ласка")
+    }
+
     /// Polish types with iOS's pl dictionary, and missing diacritics are the cheapest fix there
     /// is, however many a word lacks ("zolw" -> "żółw", "maly" -> "mały": ł has no
     /// decomposition), as a missing Spanish accent is; other languages keep one edit. The

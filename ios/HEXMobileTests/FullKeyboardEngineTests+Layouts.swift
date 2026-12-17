@@ -187,13 +187,13 @@ extension FullKeyboardEngineTests {
         XCTAssertEqual(view.engine.autocorrect.decoder?.model.language, "it")
         // Nor do Russian, Serbian (Latin), and Canada's and Switzerland's French, which have no
         // model of their own yet; nor do English's or Spanish's next-letter odds move their
-        // targets. French (France) and Polish read their own models, for the decoder and the letter odds.
-        for (language, code) in [(KeyboardLanguage.french, "fr"), (.polish, "pl")] {
+        // targets. French (France), Polish and Ukrainian read their own models, for the decoder and the letter odds.
+        for (language, code) in [(KeyboardLanguage.french, "fr"), (.polish, "pl"), (.ukrainian, "uk")] {
             view.languageOverride = language
             XCTAssertEqual(view.engine.autocorrect.decoder?.model.language, code)
             XCTAssertEqual(view.engine.letterOdds?.language, code)
         }
-        for language in [KeyboardLanguage.russian, .ukrainian, .greek, .romanian, .serbianLatin, .frenchCanadian, .frenchSwiss] {
+        for language in [KeyboardLanguage.russian, .greek, .romanian, .serbianLatin, .frenchCanadian, .frenchSwiss] {
             view.languageOverride = language
             XCTAssertEqual(view.engine.autocorrect.language, language)
             XCTAssertNil(view.engine.autocorrect.decoder, "\(language)")
