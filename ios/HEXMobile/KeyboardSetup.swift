@@ -10,7 +10,7 @@ final class KeyboardSetupMonitor {
     #if HEX_RESEARCH
     static let keyboardBundleID = "anomaly.hex.mobile.research.keyboard"
     #else
-    static let keyboardBundleID = "anomaly.hex.mobile.keyboard"
+    static let keyboardBundleID = "net.oksenenko.hexua.keyboard"
     #endif
 
     private let bridge: KeyboardBridge
