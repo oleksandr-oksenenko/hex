@@ -102,6 +102,28 @@ extension FullKeyboardEngineTests {
         XCTAssertFalse(keys.centres.keys.contains { $0.isNumber }, "digits aren't in the decoder's letters")
     }
 
+    /// With your symbols in the band, the letters page shows them in place of 1 to 0, the #+= page
+    /// keeps the digits, and a symbol you keep typing from another page takes a slot.
+    func testTheLettersPageBandLearnsYourSymbols() {
+        var saved: SymbolUsage?
+        engine.onSymbolUsageChange = { saved = $0 }
+        engine.symbolUsage = SymbolUsage()
+        engine.showsNumberRow = true
+        XCTAssertEqual(engine.layout.keys.filter(\.isNumberRow).map(\.label), SymbolUsage.starting)
+        tap(.character("?"))
+        XCTAssertEqual(target.text, "?", "a band symbol types itself")
+        tap(.layerSwitch(.numbers))
+        tap(.layerSwitch(.symbols))
+        XCTAssertEqual(engine.layout.keys.filter(\.isNumberRow).map(\.label), KeyboardLayout.numberRowDigits)
+        for _ in 0..<3 {
+            tap(.character("#"))
+            now += 0.5
+        }
+        XCTAssertEqual(saved?.counts["#"] ?? 0, 3, accuracy: 0.001)
+        tap(.layerSwitch(.letters))
+        XCTAssertEqual(engine.layout.keys.filter(\.isNumberRow).map(\.label), ["!", "?", ",", ".", "-", "(", ")", ":", "\"", "#"])
+    }
+
     /// Next-letter touch help never turns a digit into a letter or a letter into a digit: a tap
     /// on a digit's edge right by row 1 types the digit, and a tap on a row-1 letter's top edge
     /// right under the digits types a letter, however likely the letters around them are.

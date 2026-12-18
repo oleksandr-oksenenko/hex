@@ -270,6 +270,7 @@ extension FullKeyboardEngine {
     func layerSwitchEnded(_ touch: ActiveTouch, at point: CGPoint) {
         guard let returnLayer = touch.returnLayer else { return }
         if !touch.typedWhileHeld, let under = slideTarget(for: touch, at: point), let character = under.character {
+            countSymbol(character)
             if dropsSuggestionSpace(before: character) || !correctWord(endingWith: character) {
                 insert(character, source: "slide")
             }

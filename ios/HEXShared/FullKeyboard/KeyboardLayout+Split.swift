@@ -18,7 +18,8 @@ extension KeyboardLayout {
         hexPlacement placement: HexKeyPlacement,
         dvorakPunctuation: Bool = false,
         commaPeriodKeys: Bool = false,
-        noCommaKey: Bool = false
+        noCommaKey: Bool = false,
+        numberRowSymbols: [String]? = nil
     ) -> (keys: [KeyboardKey], split: SplitGeometry) {
         typealias G = SplitGeometry
         // Dvorak splits like the other layouts, delete ending row 3 (Apple's split Dvorak unobserved).
@@ -55,7 +56,7 @@ extension KeyboardLayout {
         // The number row over row 1's halves: 1 to 5 and 6 to 0 (the 123 page's symbols alike).
         let numberRow = drawsNumberRow(m)
         if numberRow {
-            _ = addRow(numberRowKeys(for: layer, language: language), row: numberRowIndex, leftStart: left, rightEnd: right)
+            _ = addRow(numberRowKeys(for: layer, language: language, symbols: numberRowSymbols), row: numberRowIndex, leftStart: left, rightEnd: right)
         }
 
         // Rows 1 and 2: row 2 sits half a key in from each side. With the experiment, comma and

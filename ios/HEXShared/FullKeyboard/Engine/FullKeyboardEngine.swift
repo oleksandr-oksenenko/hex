@@ -200,6 +200,20 @@ final class FullKeyboardEngine {
     /// letters page offers `?` and `!` beside `…` (`AccentCatalog.options`), as SwiftKey's
     /// does and as Android's period already holds them.
     var periodPunctuation = false
+    /// The letters page's number row: your most-used symbols (`SymbolUsage`); nil keeps 1 to 0.
+    /// The view loads it from the App Group, and each counted symbol is saved back there.
+    var symbolUsage: SymbolUsage? {
+        didSet { if symbolUsage?.row != oldValue?.row { rebuildLayout(cause: "symbol_row") } }
+    }
+
+    /// Counts a typed symbol toward the number row (`SymbolUsage.counts` says which do).
+    func countSymbol(_ text: String) {
+        guard SymbolUsage.counts(text), var usage = symbolUsage else { return }
+        usage.record(text)
+        onSymbolUsageChange?(usage)
+        symbolUsage = usage
+    }
+
     /// Whether the keys have the number row's band: its switch is on and this is an iPhone (the
     /// iPad keeps Apple's rows; `KeyboardMetrics.for`).
     var hasNumberRow: Bool { showsNumberRow && pad == nil }
@@ -255,6 +269,8 @@ final class FullKeyboardEngine {
     var clock: () -> TimeInterval = { CACurrentMediaTime() }
     /// Called whenever something visible changed (page, shift, pressed keys, suggestions, accents).
     var onChange: (() -> Void)?
+    /// A counted symbol changed `symbolUsage`; the view saves it to the App Group.
+    var onSymbolUsageChange: ((SymbolUsage) -> Void)?
     /// Called after the keys typed or deleted anything.
     var onEdit: (() -> Void)?
     /// Called when an accent cell ticks, for selection haptics.
@@ -1100,6 +1116,7 @@ final class FullKeyboardEngine {
         }
         if layerState.layer == .letters, typeLayoutRules(&text) { return }
         if typeEmojiShortcode(text) { return }
+        countSymbol(text)
         if let down, layerState.layer == .letters, character.first?.isLetter == true {
             adaptiveLearning?.typed(character, down: down, slid: pointOnKeys(down) != point)
         }
@@ -1299,6 +1316,7 @@ final class FullKeyboardEngine {
     }
 
     private func commitAccentSelection(_ chosen: String) {
+        countSymbol(chosen)
         spaceBeforeNextWord(chosen)
         if layerState.layer == .letters {
             shift.didType()
@@ -1490,6 +1508,7 @@ final class FullKeyboardEngine {
             dvorakPunctuation: dvorakPunctuation,
             commaPeriodKeys: commaPeriodKeys,
             noCommaKey: noCommaKey,
+            numberRowSymbols: symbolUsage?.row,
             availableHeight: availableHeight
         )
         autocorrect.setKeys(layout.language, letters: layout.letters)

@@ -27,6 +27,9 @@ extension FullKeyboardView {
             plane.setNeedsDisplay()
         }
         let shows = FullKeyboardSettings().numberRow
+        // Read each time the keyboard comes up, so Settings › Keyboard › Reset symbol row lands.
+        let usage = shows ? FullKeyboardSettings().symbolUsage : nil
+        if engine.symbolUsage != usage { engine.symbolUsage = usage }
         guard engine.showsNumberRow != shows else { return }
         plane.cancelAllTouches()
         dismissStyleMenu()

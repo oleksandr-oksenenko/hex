@@ -32,6 +32,7 @@ extension FullKeyboardEngine {
     func commitFlick(_ touch: ActiveTouch) -> Bool {
         guard let progress = touch.flick, progress >= KeyboardFlicks.commitProgress, let character = touch.key.flick else { return false }
         typingLog?.ui("flick", [TypingLogField("key", .string(touch.key.label)), TypingLogField("chosen", .string(character))])
+        countSymbol(character)
         if dropsSuggestionSpace(before: character) || !correctWord(endingWith: character) {
             insert(character, source: "flick")
         }

@@ -681,6 +681,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         dvorakPunctuation: Bool = false,
         commaPeriodKeys: Bool = false,
         noCommaKey: Bool = false,
+        numberRowSymbols: [String]? = nil,
         availableHeight: CGFloat? = nil
     ) {
         self.width = width
@@ -750,7 +751,8 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
                 hexPlacement: hexPlacement,
                 dvorakPunctuation: self.dvorakPunctuation,
                 commaPeriodKeys: self.commaPeriodKeys,
-                noCommaKey: self.noCommaKey
+                noCommaKey: self.noCommaKey,
+                numberRowSymbols: numberRowSymbols
             )
             self.keys = built.keys
             self.split = built.split
@@ -770,7 +772,8 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
                 joinedUnfoldedWide: joinsUnfoldedKeyboard && posture == .unfoldedWide && orientation == .portrait,
                 dvorakPunctuation: self.dvorakPunctuation,
                 commaPeriodKeys: self.commaPeriodKeys,
-                noCommaKey: self.noCommaKey
+                noCommaKey: self.noCommaKey,
+                numberRowSymbols: numberRowSymbols
             )
             // Settings › Labs › Numbers on row 1: an iPhone's top-row letters flick 1 to 0 (a
             // docked iPad's flicks come from its own rows, `KeyboardPadRows`).
@@ -1046,7 +1049,8 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         joinedUnfoldedWide: Bool,
         dvorakPunctuation: Bool,
         commaPeriodKeys: Bool,
-        noCommaKey: Bool = false
+        noCommaKey: Bool = false,
+        numberRowSymbols: [String]? = nil
     ) -> [KeyboardKey] {
         let innerWidth = width - 2 * inset
         let rows = characterRows(for: layer, language: language, letters: letters, noComma: noCommaKey)
@@ -1116,7 +1120,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         // The number row on the 123 page's digit columns, whatever the letters.
         let numberRow = drawsNumberRow(m)
         if numberRow {
-            addCharacters(numberRowKeys(for: layer, language: language), row: numberRowIndex, startX: centredStart(count: 10, keyWidth: referenceW), keyWidth: referenceW)
+            addCharacters(numberRowKeys(for: layer, language: language, symbols: numberRowSymbols), row: numberRowIndex, startX: centredStart(count: 10, keyWidth: referenceW), keyWidth: referenceW)
         }
 
         // Rows 1 and 2.

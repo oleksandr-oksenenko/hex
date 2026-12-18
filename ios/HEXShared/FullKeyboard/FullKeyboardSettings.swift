@@ -119,6 +119,7 @@ struct FullKeyboardSettings {
         static let hideWordSuggestions = "experiments.hideWordSuggestions"
         static let hexKeyOnLeft = "settings.keyboardHexKeyLeft"
         static let numberRow = "settings.keyboardNumberRow"
+        static let symbolUsage = "settings.keyboardSymbolUsage"
         static let keyFlicks = "settings.keyboardKeyFlicks"
         static let dictationBarAutoStart = "settings.dictationBarAutoStart"
         static let joinKeyboardWhenUnfolded = "experiments.joinKeyboardWhenUnfolded"
@@ -402,13 +403,29 @@ struct FullKeyboardSettings {
         nonmutating set { defaults?.set(newValue, forKey: Key.hexKeyOnLeft) }
     }
 
-    /// Settings › Keyboard › Number row: 1 to 0 in a row of their own above the letters on an
-    /// iPhone, on every page but 123 (whose top row is the same digits). Off by default, where
+    /// Settings › Keyboard › Number row: a row of its own above the letters on an iPhone: your
+    /// most-used symbols on the letters page (`SymbolUsage`), 1 to 0 on #+=, and the #+= page's
+    /// row 1 on 123 (whose top row is the digits). Off by default, where
     /// the keys stay exactly on Apple's rows; on, the keyboard grows upward by the row and every
     /// row below stays where it was (`KeyboardMetrics.withNumberRow`).
     var numberRow: Bool {
         get { defaults?.bool(forKey: Key.numberRow) ?? false }
         nonmutating set { defaults?.set(newValue, forKey: Key.numberRow) }
+    }
+
+    /// What the letters page's number row holds: the symbols you type most (`SymbolUsage`).
+    /// Settings › Keyboard › Reset symbol row sets it back to the starting row.
+    var symbolUsage: SymbolUsage {
+        get {
+            guard let data = defaults?.data(forKey: Key.symbolUsage),
+                  let usage = try? JSONDecoder().decode(SymbolUsage.self, from: data) else { return SymbolUsage() }
+            return usage
+        }
+        nonmutating set { defaults?.set(try? JSONEncoder().encode(newValue), forKey: Key.symbolUsage) }
+    }
+
+    func resetSymbolUsage() {
+        defaults?.removeObject(forKey: Key.symbolUsage)
     }
 
     /// Settings › Keyboard › Key flicks (iPad): pulling a docked iPad key down types the

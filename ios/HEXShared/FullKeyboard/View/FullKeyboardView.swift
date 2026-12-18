@@ -295,6 +295,7 @@ final class FullKeyboardView: UIView {
         engine.trackpadSelectionState.onHaptic = { [weak self] event in self?.trackpadHaptics.handle(event) }
         engine.trackpadSelectionState.onMovementKeepWarm = { [weak self] time in self?.trackpadHaptics.keepWarmDuringMovement(at: time) }
         engine.onChange = { [weak self] in self?.engineChanged() }
+        engine.onSymbolUsageChange = { FullKeyboardSettings().symbolUsage = $0 }
         engine.onEdit = { [weak self] in
             guard let self else { return }
             if self.routedTarget.isSearching {

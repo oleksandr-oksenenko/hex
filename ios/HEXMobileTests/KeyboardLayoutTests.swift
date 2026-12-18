@@ -3891,6 +3891,61 @@ final class KeyboardLayoutTests: XCTestCase {
 }
 
 @MainActor
+final class SymbolUsageTests: XCTestCase {
+    /// A new symbol needs three uses to take a slot; it takes the least-used one, the rightmost
+    /// of a tie, and the other keys stay where they were.
+    func testANewSymbolTakesTheLeastUsedSlotAfterThreeUses() {
+        var usage = SymbolUsage()
+        usage.record("!")
+        XCTAssertFalse(usage.record("#"))
+        XCTAssertFalse(usage.record("#"))
+        XCTAssertTrue(usage.record("#"))
+        XCTAssertEqual(usage.row, ["!", "?", ",", ".", "-", "(", ")", ":", "\"", "#"])
+        XCTAssertFalse(usage.record("a"), "letters don't count")
+        XCTAssertFalse(usage.record("7"), "digits don't count")
+        XCTAssertFalse(usage.record(" "), "space doesn't count")
+        XCTAssertNil(usage.counts["a"])
+    }
+
+    /// Once every slot is in use, a newcomer needs twice the weakest slot's uses: with "(" at 6
+    /// and the rest at 7, 11 is not enough, 12 is, and "%" lands where "(" was, not at the end.
+    func testANewcomerNeedsTwiceTheWeakestSlot() {
+        var usage = SymbolUsage()
+        let t = Date(timeIntervalSince1970: 1_000_000)
+        for symbol in SymbolUsage.starting {
+            for _ in 0..<(symbol == "(" ? 6 : 7) { usage.record(symbol, at: t) }
+        }
+        for _ in 0..<11 { XCTAssertFalse(usage.record("%", at: t)) }
+        XCTAssertEqual(usage.row, SymbolUsage.starting)
+        XCTAssertTrue(usage.record("%", at: t))
+        XCTAssertEqual(usage.row, ["!", "?", ",", ".", "-", "%", ")", ":", "\"", "@"])
+    }
+
+    /// Uses fade by half every `halfLife`, so an old habit gives way to a new one.
+    func testUsesFadeByHalfEveryHalfLife() {
+        var usage = SymbolUsage()
+        let t = Date(timeIntervalSince1970: 1_000_000)
+        for _ in 0..<4 { usage.record("&", at: t) }
+        usage.record("&", at: t.addingTimeInterval(SymbolUsage.halfLife))
+        XCTAssertEqual(usage.counts["&"] ?? 0, 3, accuracy: 0.0001)
+    }
+
+    func testTheRowIsSavedAndResetInTheAppGroup() throws {
+        let suite = "SymbolUsageTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = FullKeyboardSettings(defaults: defaults)
+        XCTAssertEqual(settings.symbolUsage.row, SymbolUsage.starting)
+        var usage = settings.symbolUsage
+        for _ in 0..<3 { usage.record("~") }
+        settings.symbolUsage = usage
+        XCTAssertEqual(FullKeyboardSettings(defaults: defaults).symbolUsage, usage)
+        settings.resetSymbolUsage()
+        XCTAssertEqual(settings.symbolUsage, SymbolUsage())
+    }
+}
+
+@MainActor
 final class FullKeyboardSettingsTests: XCTestCase {
     func testFullKeyboardAndAutocorrectAreOnByDefault() throws {
         let suite = "FullKeyboardSettingsTests-\(UUID().uuidString)"

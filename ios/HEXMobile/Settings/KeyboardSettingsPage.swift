@@ -68,6 +68,7 @@ struct KeyboardSettingsPage: View {
     @State private var revision = 0
     @State private var emojiHistoryEmpty = EmojiUsageStore().isEmpty
     @State private var confirmingClearEmoji = false
+    @State private var confirmingSymbolReset = false
     @State private var practiceText = ""
 
     private var settings: FullKeyboardSettings { FullKeyboardSettings() }
@@ -75,6 +76,11 @@ struct KeyboardSettingsPage: View {
     /// Hex is an iPhone app, so on an iPad its idiom says phone; the device's model doesn't.
     /// There the keyboard has Apple's iPad rows: no number row, and key flicks instead.
     private static let runsOnIPad = UIDevice.current.model.hasPrefix("iPad")
+
+    private var numberRowOn: Bool {
+        _ = revision
+        return settings.numberRow
+    }
 
     private var fullKeyboard: Bool {
         _ = revision
@@ -218,9 +224,31 @@ struct KeyboardSettingsPage: View {
                     } else {
                         SettingsToggleRow(
                             title: String(localized: "Number row"),
-                            detail: String(localized: "Shows 1 to 0 above the letters"),
+                            detail: String(localized: "Shows the symbols you type most above the letters"),
                             isOn: binding(\.numberRow)
                         )
+
+                        if numberRowOn {
+                            SettingsDivider()
+                            Button {
+                                confirmingSymbolReset = true
+                            } label: {
+                                Text("Reset symbol row")
+                                    .font(.body)
+                                    .foregroundStyle(HexTheme.danger)
+                                    .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                                    .padding(.horizontal, 16)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .confirmationDialog("Reset symbol row?", isPresented: $confirmingSymbolReset, titleVisibility: .visible) {
+                                Button("Reset", role: .destructive) {
+                                    settings.resetSymbolUsage()
+                                }
+                            } message: {
+                                Text("The row goes back to ! ? , . - ( ) : \" @ and forgets which symbols you type.")
+                            }
+                        }
                     }
                 }
             }
