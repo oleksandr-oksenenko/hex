@@ -36,7 +36,9 @@ final class LanguageLearningTests: XCTestCase {
     }
 
     func testTypingFixesAndRejectionsStayInTheirLanguage() {
-        XCTAssertFalse(settings.learnsPerLanguage, "off until the experiment is turned on")
+        XCTAssertTrue(settings.learnsPerLanguage, "on by default in Hex UA")
+        settings.learnsPerLanguage = false
+        XCTAssertFalse(settings.learnsPerLanguage, "turning it off stays off")
         settings.learnsPerLanguage = true
         XCTAssertTrue(defaults.bool(forKey: "experiments.learnPerLanguage"))
         let journal = TypingJournal(directory: directory, settings: settings)

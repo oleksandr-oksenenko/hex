@@ -224,7 +224,8 @@ autocorrect count (`TypingJournal.allows`). Nothing leaves the iPhone.
   dictations kept and edited; Delete what Hex learned erases everything,
   including what a running keyboard still holds.
 - **Per language (Settings › Labs › Learn each language separately):**
-  Off by default (`experiments.learnPerLanguage`, App Group). Every correction and
+  On by default in Hex UA, so Ukrainian and English fixes stay apart (upstream Hex has it
+  off; `experiments.learnPerLanguage`, App Group; an unset switch reads on). Every correction and
   dictation fix is tagged with the language it was typed or dictated in either way,
   so turning it on needs nothing learned again; a fix made in two languages is
   tagged with neither and counts for every one. On, the keys learn a language's typos

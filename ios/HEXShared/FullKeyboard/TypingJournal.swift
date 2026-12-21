@@ -33,10 +33,10 @@ struct TypingJournalSettings {
     }
 
     /// Experiment (Learn each language separately): learned words and fixes stay with the
-    /// language you typed or dictated them in. Off by default, like every experiment: one
-    /// shared list and one shared learning, exactly as before.
+    /// language you typed or dictated them in. On by default in Hex UA, so Ukrainian and English
+    /// fixes stay apart (an unset switch reads on; turning it off is saved and stays off).
     var learnsPerLanguage: Bool {
-        get { defaults?.bool(forKey: Key.learnsPerLanguage) ?? false }
+        get { defaults.map { $0.object(forKey: Key.learnsPerLanguage) as? Bool ?? true } ?? false }
         nonmutating set { defaults?.set(newValue, forKey: Key.learnsPerLanguage) }
     }
 
