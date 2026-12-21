@@ -165,7 +165,8 @@ A form that sends one report to Bellhop, Anomaly's feedback inbox
 (`POST https://api.blhp.app/v1/feedback`, https://blhp.app/docs/feedback), from Home's
 **Send feedback** row (`metadata.screen` "Home") and the row at the end of Settings ›
 Labs ("Settings › Labs"). Only the app has it: the keyboard target has no
-feedback code or key and still makes no network request.
+feedback code or key and still makes no network request. Hex UA ships with an empty
+`BELLHOP_REPORT_KEY`, so it never files into upstream Hex's inbox and neither row appears.
 
 ```ts
 Send feedback (row)
