@@ -1421,7 +1421,14 @@ app's views, but it can see its own earlier keyboard still on screen in the same
 (`KeyboardsOnScreen`), and only then draws a thin blurred material under itself
 (`KeyboardBackdropView`), through which Apple's keys are an even, slightly lighter tone
 with no shapes. Opened with Apple's keyboard, or focused by a tap, the same field frees
-Hex as usual and nothing is left behind. Until build 117 the material was always on: 5 to
+Hex as usual and nothing is left behind. The cover follows the keyboard, not the field's
+identifier: leaving the app and coming back, or focusing another field, renames the field
+while Apple's keys stay under the same Hex. It also outlives Hex's process, through the
+field identifiers kept in the keyboard's own defaults (`KeyboardsOnScreenStore`): where iOS
+ends Hex it shows its own English letters even if only Hex and Emoji are on, and the next Hex
+goes over them (both in the iOS 27.0, 27.2 and 27.3 simulators, not 26.5; either would give
+the overlap in a TestFlight 9.0.0 (3) screenshot). A Hex that iOS ended in a field where it leaves nothing behind is covered too, until
+the keyboard is next dismissed: the new process can't tell the two apart. Until build 117 the material was always on: 5 to
 9 off the glass in dark mode and neutral grey where the glass takes a wallpaper's tint, so
 Hex showed as a panel of another colour inside iOS's panel, with a seam under iOS's band.
 

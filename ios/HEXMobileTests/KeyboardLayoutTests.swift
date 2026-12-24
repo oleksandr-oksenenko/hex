@@ -3728,6 +3728,8 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertTrue(keyboards.isOverAnother(3), "unnamed: it may be over either")
         keyboards.moved(3, to: UUID())
         XCTAssertFalse(keyboards.isOverAnother(3), "named, and a field of its own")
+        keyboards.moved(3, to: nil)
+        XCTAssertFalse(keyboards.isOverAnother(3), "between fields: still its own")
         keyboards.moved(3, to: field)
         XCTAssertTrue(keyboards.isOverAnother(3), "the same field as 2")
 
@@ -3748,6 +3750,85 @@ final class KeyboardLayoutTests: XCTestCase {
         again.appeared(1, in: field)
         XCTAssertTrue(again.isOverAnother(1))
         XCTAssertFalse(again.isOverAnother(2))
+    }
+
+    /// Leaving the app and coming back, or focusing another field, renames the field under the
+    /// same keyboard while iOS keeps Apple's keys under it (iOS 27.2 simulator): still covered,
+    /// until iOS says that keyboard disappeared, which takes Apple's keys away.
+    func testBackdropStaysWhenTheKeyboardOverAnotherMovesToAnotherField() {
+        let field = UUID(), renamed = UUID()
+        var keyboards = KeyboardsOnScreen()
+        keyboards.appeared(1, in: field)
+        keyboards.appeared(2, in: field)
+        keyboards.moved(2, to: nil)
+        keyboards.moved(2, to: renamed)
+        XCTAssertTrue(keyboards.isOverAnother(2))
+        XCTAssertTrue(keyboards.isSuperseded(1), "the one under it stays retired")
+        keyboards.appeared(2, in: renamed)
+        XCTAssertTrue(keyboards.isOverAnother(2), "told to appear again, never to disappear")
+
+        var switched = keyboards
+        switched.appeared(3, in: renamed)
+        XCTAssertTrue(switched.isOverAnother(3), "switched again in the new field")
+
+        keyboards.disappeared(2)
+        keyboards.appeared(3, in: renamed)
+        XCTAssertFalse(keyboards.isOverAnother(3), "iOS cleared the stack: iOS's glass")
+    }
+
+    /// iOS ended the keyboard's process with Hex on screen: its own keys come up, and the next
+    /// process's keyboard goes over them in the same field.
+    func testBackdropShowsOverWhatAnEndedProcessLeft() throws {
+        let suite = "KeyboardsOnScreenStoreTests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = KeyboardsOnScreenStore(defaults: defaults)
+        func change(_ keyboards: inout KeyboardsOnScreen, _ edit: (inout KeyboardsOnScreen) -> Void) {
+            let old = keyboards.fields
+            edit(&keyboards)
+            store.update(from: old, to: keyboards.fields)
+        }
+        let field = UUID(), dismissed = UUID(), other = UUID()
+
+        var ended = KeyboardsOnScreen(leftBehind: store.fields)
+        change(&ended) { $0.appeared(1, in: dismissed) }
+        change(&ended) { $0.disappeared(1) }
+        change(&ended) { $0.appeared(2, in: field) }
+
+        var next = KeyboardsOnScreen(leftBehind: store.fields)
+        change(&next) { $0.appeared(1, in: nil) }
+        XCTAssertFalse(next.isOverAnother(1), "a cold start before the field is named stays clear")
+        change(&next) { $0.moved(1, to: dismissed) }
+        XCTAssertFalse(next.isOverAnother(1), "dismissed before the process ended")
+        change(&next) { $0.appeared(2, in: field) }
+        XCTAssertTrue(next.isOverAnother(2))
+        change(&next) { $0.moved(2, to: other) }
+        XCTAssertTrue(next.isOverAnother(2), "renamed")
+
+        // Ended again: the third process still knows.
+        XCTAssertTrue(store.fields.isSuperset(of: [field, other]))
+
+        // iOS says it disappeared: nothing is left, in this process or for the next.
+        change(&next) { $0.disappeared(2) }
+        change(&next) { $0.appeared(3, in: field) }
+        XCTAssertFalse(next.isOverAnother(3))
+        change(&next) { $0.disappeared(3) }
+        XCTAssertEqual(store.fields, [dismissed], "only keyboard 1's, still on screen")
+    }
+
+    /// Fields of apps closed with the keyboard up are never taken out one by one.
+    func testFieldsLeftOnScreenAreBoundedAndKeepOtherProcesses() throws {
+        let suite = "KeyboardsOnScreenStoreTests.limit"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = KeyboardsOnScreenStore(defaults: defaults)
+        let fields = (0 ... KeyboardsOnScreenStore.limit).map { _ in UUID() }
+        for field in fields { store.update(from: [], to: [field]) }
+        XCTAssertEqual(store.fields, Set(fields.dropFirst()), "the oldest goes")
+        store.update(from: [fields[5]], to: [])
+        XCTAssertEqual(store.fields, Set(fields.dropFirst()).subtracting([fields[5]]), "one process's own")
     }
 
     /// Where it shows, the backdrop is a blurred material in the keyboard's own appearance,

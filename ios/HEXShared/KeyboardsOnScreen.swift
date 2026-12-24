@@ -17,50 +17,100 @@ import Foundation
 /// was never told to disappear, still on screen in the same field. That is exactly when
 /// Apple's keys may be under the new one, and the only time Hex draws its backdrop
 /// (`KeyboardBackdropView`). Otherwise Hex draws nothing behind its keys and is iOS's glass.
+///
+/// Two things hid that from Hex while Apple's keys stayed (iOS 27.0, 27.2 and 27.3 simulators,
+/// only Hex and Emoji on; either fits a TestFlight 9.0.0 (3) screenshot). Leaving the app and coming back, or focusing another field,
+/// gives the field a new identifier under the same keyboard, so a keyboard keeps every field it
+/// has been in. And where iOS ends Hex's process it shows its own letters, whichever keyboards
+/// are on, then a new Hex over them: the field keeps its identifier, so the fields a process
+/// was on screen in outlive it (`KeyboardsOnScreenStore`).
 nonisolated struct KeyboardsOnScreen: Equatable, Sendable {
     private struct Entry: Equatable, Sendable {
         let keyboard: Int
-        /// The field the keyboard is in, nil until UIKit names it.
-        var field: UUID?
+        /// Every field the keyboard has been in since it came on screen, empty until UIKit
+        /// names one. What is under a keyboard stays there when it moves to another field.
+        var fields: Set<UUID>
     }
 
     /// In the order they appeared.
     private var entries: [Entry] = []
+    /// Fields an earlier process was still on screen in when it ended.
+    private var leftBehind: Set<UUID>
+
+    init(leftBehind: Set<UUID> = []) {
+        self.leftBehind = leftBehind
+    }
 
     var count: Int { entries.count }
 
+    /// The fields with a keyboard of Hex's on screen, for the process after this one.
+    var fields: Set<UUID> { entries.reduce(leftBehind) { $0.union($1.fields) } }
+
     /// `keyboard` came on screen in `field`, after every keyboard already there.
     mutating func appeared(_ keyboard: Int, in field: UUID?) {
+        var entry = entries.first { $0.keyboard == keyboard } ?? Entry(keyboard: keyboard, fields: [])
+        if let field { entry.fields.insert(field) }
         entries.removeAll { $0.keyboard == keyboard }
-        entries.append(Entry(keyboard: keyboard, field: field))
+        entries.append(entry)
     }
 
-    /// UIKit named `keyboard`'s field, or it moved to another. Nothing for a keyboard off screen.
+    /// UIKit named `keyboard`'s field, or it moved to another. Nothing for a keyboard off screen,
+    /// or while UIKit has no name for the field.
     mutating func moved(_ keyboard: Int, to field: UUID?) {
-        guard let index = entries.firstIndex(where: { $0.keyboard == keyboard }) else { return }
-        entries[index].field = field
+        guard let field, let index = entries.firstIndex(where: { $0.keyboard == keyboard }) else { return }
+        entries[index].fields.insert(field)
     }
 
-    /// iOS said `keyboard` disappeared, or freed it.
+    /// iOS said `keyboard` disappeared, or freed it. Whatever an earlier process left in its
+    /// fields went with it, unless another keyboard is still there.
     mutating func disappeared(_ keyboard: Int) {
-        entries.removeAll { $0.keyboard == keyboard }
+        guard let index = entries.firstIndex(where: { $0.keyboard == keyboard }) else { return }
+        let gone = entries.remove(at: index).fields
+        if !entries.contains(where: { !$0.fields.isDisjoint(with: gone) }) { leftBehind.subtract(gone) }
     }
 
-    /// Whether an earlier keyboard is still on screen in `keyboard`'s field: iOS kept it, and
-    /// with it whatever it showed in between. A field UIKit hasn't named counts as the same
-    /// one, so the doubt covers.
+    /// Whether an earlier keyboard is still on screen in a field `keyboard` has been in: iOS kept
+    /// it, and with it whatever it showed in between. A field UIKit hasn't named counts as the
+    /// same one, so the doubt covers; one an earlier process left has to be named.
     func isOverAnother(_ keyboard: Int) -> Bool {
         guard let index = entries.firstIndex(where: { $0.keyboard == keyboard }) else { return false }
-        let field = entries[index].field
-        return entries[..<index].contains { $0.field == nil || field == nil || $0.field == field }
+        let fields = entries[index].fields
+        return !leftBehind.isDisjoint(with: fields)
+            || entries[..<index].contains { $0.fields.isEmpty || fields.isEmpty || !$0.fields.isDisjoint(with: fields) }
     }
 
-    /// Whether a later keyboard is currently on screen in `keyboard`'s own named field: `keyboard`
-    /// sits underneath it and can retire its surface until no later keyboard remains in that field.
+    /// Whether a later keyboard is currently on screen in a named field `keyboard` has been in:
+    /// `keyboard` sits underneath it and can retire its surface until no later keyboard remains.
     func isSuperseded(_ keyboard: Int) -> Bool {
-        guard let index = entries.firstIndex(where: { $0.keyboard == keyboard }),
-              let field = entries[index].field else { return false }
-        return entries[(index + 1)...].contains { $0.field == field }
+        guard let index = entries.firstIndex(where: { $0.keyboard == keyboard }) else { return false }
+        return entries[(index + 1)...].contains { !$0.fields.isDisjoint(with: entries[index].fields) }
+    }
+}
+
+/// `KeyboardsOnScreen.fields` in the keyboard's own defaults, outliving its process: only the
+/// identifiers UIKit makes up for fields. One keyboard process may run beside another, so each
+/// adds and removes its own fields and leaves the rest.
+nonisolated struct KeyboardsOnScreenStore {
+    private static let key = "keyboard.onScreen.fields"
+    /// An app closed with its keyboard up never takes its field out; the oldest go first.
+    static let limit = 32
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    var fields: Set<UUID> { Set(stored.compactMap(UUID.init(uuidString:))) }
+
+    private var stored: [String] { defaults.stringArray(forKey: Self.key) ?? [] }
+
+    func update(from old: Set<UUID>, to new: Set<UUID>) {
+        guard old != new else { return }
+        let removed = Set(old.subtracting(new).map(\.uuidString))
+        let added = new.subtracting(old).map(\.uuidString)
+        let kept = stored.filter { !removed.contains($0) && !added.contains($0) }
+        defaults.set(Array((kept + added).suffix(Self.limit)), forKey: Self.key)
     }
 }
 

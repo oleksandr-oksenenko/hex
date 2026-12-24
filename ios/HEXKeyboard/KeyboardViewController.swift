@@ -28,10 +28,12 @@ final class KeyboardViewController: UIInputViewController {
     /// clear on iOS's glass panel.
     private var backdrop: KeyboardBackdropView?
     private var didConfigureView = false
-    /// Hex's keyboards on screen in this process, and this one's name among them.
-    private static var onScreen = KeyboardsOnScreen() {
+    /// Hex's keyboards on screen in this process, over what an earlier process left, and this
+    /// one's name among them.
+    private static var onScreen = KeyboardsOnScreen(leftBehind: KeyboardsOnScreenStore().fields) {
         didSet {
             guard onScreen != oldValue else { return }
+            KeyboardsOnScreenStore().update(from: oldValue.fields, to: onScreen.fields)
             NotificationCenter.default.post(name: onScreenDidChange, object: nil)
         }
     }
