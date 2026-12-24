@@ -646,6 +646,7 @@ final class FullKeyboardView: UIView {
         closeClipboardPanel()
         refreshLanguageSignals()
         syncSettings()
+        engine.settleSymbolRow()
         engine.journal?.refreshNow()
         plane.cancelAllTouches()
         trackpadHaptics.tearDown()

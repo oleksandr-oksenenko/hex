@@ -1181,15 +1181,22 @@ reads the device's model, not its idiom), and Key flicks takes its place.
 ### Your symbols on the letters page (Hex UA)
 
 In Hex UA the letters page's band holds the symbols you type most, in every language, in
-place of 1 to 0 (the digits stay on the 123 page's row 1 and the #+= page's band). It starts
-as `! ? , . - ( ) : " @` (`SymbolUsage.starting`). Every single character that is no letter,
+place of 1 to 0 (the digits stay on the 123 page's row 1 and the #+= page's band). Use grows
+from left to right, so the most used are under the right thumb: it starts as
+`@ " ( ) : - ! ? , .` (`SymbolUsage.starting`). Every single character that is no letter,
 digit or space counts, whichever way it went in: a key on any page, the band itself, a
 long-press pick, a flick, or a slide off 123. Only a count per symbol is kept, never the text
-around it (`settings.keyboardSymbolUsage`, App Group). A symbol keeps its slot; a new one takes
-the least-used slot (the rightmost of a tie) once it has 3 uses and twice that slot's, so keys
-don't shuffle under your thumbs, and counts fade by half every two weeks. Settings › Keyboard
-› Reset symbol row, under the Number row switch, goes back to the starting row; the keyboard
-reads it the next time it comes up.
+around it (`settings.keyboardSymbolUsage`, App Group). Counts fade by half
+every two weeks.
+
+Typing only counts. The row changes as the keyboard comes up (`SymbolUsage.settle`, from
+`prepareForField`; `syncSettings` runs every second while you type, so not there), and only
+where use has clearly shifted, so keys don't shuffle under your thumbs. A new symbol takes the
+least-used slot (the leftmost of a tie) once it has 3 uses and twice that slot's. A symbol
+passes one on its right once it has 1.5 times its uses and 5 more; symbols used about equally
+keep their order. A row saved before use grew to the right (no `growsRight`) is sorted by its
+counts once and keeps them. Settings › Keyboard › Reset symbol row, under the Number row
+switch, goes back to the starting row.
 
 ## Web search fields (full keyboard)
 

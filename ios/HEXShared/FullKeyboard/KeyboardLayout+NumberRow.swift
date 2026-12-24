@@ -13,7 +13,7 @@ extension KeyboardLayout {
     }
 
     /// What the band holds on a page: 1 to 0 on the letters and #+= pages, which have no digits
-    /// of their own; on the letters page `symbols` (your most-used, `SymbolUsage`) when given. The 123 page's row 1 is those digits, so its band holds the #+= page's row 1
+    /// of their own; on the letters page `symbols` (your most-used, most used last, `SymbolUsage`) when given. The 123 page's row 1 is those digits, so its band holds the #+= page's row 1
     /// ([ ] { } # % ^ * + =), as Apple's 13-inch iPad keyboard puts those symbols right under its
     /// number row on its 123 page (iPadOS 27.2 simulator). None of them is on the 123 page already.
     static func numberRowKeys(for layer: KeyboardLayer, language: KeyboardLanguage, symbols: [String]? = nil) -> [String] {

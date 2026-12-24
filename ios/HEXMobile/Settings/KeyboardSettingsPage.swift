@@ -246,7 +246,7 @@ struct KeyboardSettingsPage: View {
                                     settings.resetSymbolUsage()
                                 }
                             } message: {
-                                Text("The row goes back to ! ? , . - ( ) : \" @ and forgets which symbols you type.")
+                                Text("The row goes back to @ \" ( ) : - ! ? , . and forgets which symbols you type.")
                             }
                         }
                     }

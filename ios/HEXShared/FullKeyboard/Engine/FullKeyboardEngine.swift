@@ -214,6 +214,14 @@ final class FullKeyboardEngine {
         symbolUsage = usage
     }
 
+    /// Reorders the number row by use (`SymbolUsage.settle`), for when the keyboard comes up: a
+    /// key never moves while you type.
+    func settleSymbolRow() {
+        guard var usage = symbolUsage, usage.settle() else { return }
+        onSymbolUsageChange?(usage)
+        symbolUsage = usage
+    }
+
     /// Whether the keys have the number row's band: its switch is on and this is an iPhone (the
     /// iPad keeps Apple's rows; `KeyboardMetrics.for`).
     var hasNumberRow: Bool { showsNumberRow && pad == nil }
@@ -269,7 +277,7 @@ final class FullKeyboardEngine {
     var clock: () -> TimeInterval = { CACurrentMediaTime() }
     /// Called whenever something visible changed (page, shift, pressed keys, suggestions, accents).
     var onChange: (() -> Void)?
-    /// A counted symbol changed `symbolUsage`; the view saves it to the App Group.
+    /// A counted symbol or a settled row changed `symbolUsage`; the view saves it to the App Group.
     var onSymbolUsageChange: ((SymbolUsage) -> Void)?
     /// Called after the keys typed or deleted anything.
     var onEdit: (() -> Void)?

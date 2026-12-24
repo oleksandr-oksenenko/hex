@@ -3892,42 +3892,103 @@ final class KeyboardLayoutTests: XCTestCase {
 
 @MainActor
 final class SymbolUsageTests: XCTestCase {
-    /// A new symbol needs three uses to take a slot; it takes the least-used one, the rightmost
-    /// of a tie, and the other keys stay where they were.
-    func testANewSymbolTakesTheLeastUsedSlotAfterThreeUses() {
+    private let t = Date(timeIntervalSince1970: 1_000_000)
+
+    private func usage(_ uses: KeyValuePairs<String, Int>) -> SymbolUsage {
         var usage = SymbolUsage()
-        usage.record("!")
-        XCTAssertFalse(usage.record("#"))
-        XCTAssertFalse(usage.record("#"))
-        XCTAssertTrue(usage.record("#"))
-        XCTAssertEqual(usage.row, ["!", "?", ",", ".", "-", "(", ")", ":", "\"", "#"])
-        XCTAssertFalse(usage.record("a"), "letters don't count")
-        XCTAssertFalse(usage.record("7"), "digits don't count")
-        XCTAssertFalse(usage.record(" "), "space doesn't count")
-        XCTAssertNil(usage.counts["a"])
+        for (symbol, count) in uses { type(symbol, count, in: &usage) }
+        return usage
+    }
+
+    private func type(_ symbol: String, _ count: Int, in usage: inout SymbolUsage) {
+        for _ in 0..<count { usage.record(symbol, at: t) }
+    }
+
+    /// Dot, comma and question mark start under the right thumb. A new symbol needs three uses,
+    /// then takes the least-used slot, the leftmost of a tie, and the other keys stay.
+    func testANewSymbolTakesTheLeastUsedSlotAfterThreeUses() {
+        XCTAssertEqual(SymbolUsage().row, ["@", "\"", "(", ")", ":", "-", "!", "?", ",", "."])
+        var usage = usage(["@": 1, "#": 2, "a": 5, "7": 5, " ": 5])
+        XCTAssertFalse(usage.settle())
+        type("#", 1, in: &usage)
+        XCTAssertEqual(usage.row, SymbolUsage.starting, "typing alone never changes the row")
+        XCTAssertTrue(usage.settle())
+        XCTAssertEqual(usage.row, ["@", "#", "(", ")", ":", "-", "!", "?", ",", "."])
+        XCTAssertEqual(Set(usage.counts.keys), ["@", "#"], "letters, digits and spaces don't count")
     }
 
     /// Once every slot is in use, a newcomer needs twice the weakest slot's uses: with "(" at 6
-    /// and the rest at 7, 11 is not enough, 12 is, and "%" lands where "(" was, not at the end.
+    /// and the rest at 7, 11 is not enough and 12 is, which also beats every other slot.
     func testANewcomerNeedsTwiceTheWeakestSlot() {
         var usage = SymbolUsage()
-        let t = Date(timeIntervalSince1970: 1_000_000)
-        for symbol in SymbolUsage.starting {
-            for _ in 0..<(symbol == "(" ? 6 : 7) { usage.record(symbol, at: t) }
-        }
-        for _ in 0..<11 { XCTAssertFalse(usage.record("%", at: t)) }
-        XCTAssertEqual(usage.row, SymbolUsage.starting)
-        XCTAssertTrue(usage.record("%", at: t))
-        XCTAssertEqual(usage.row, ["!", "?", ",", ".", "-", "%", ")", ":", "\"", "@"])
+        for symbol in SymbolUsage.starting { type(symbol, symbol == "(" ? 6 : 7, in: &usage) }
+        type("%", 11, in: &usage)
+        XCTAssertFalse(usage.settle())
+        type("%", 1, in: &usage)
+        XCTAssertTrue(usage.settle())
+        XCTAssertEqual(usage.row, ["@", "\"", ")", ":", "-", "!", "?", ",", ".", "%"])
+    }
+
+    /// A symbol passes one on its right with 1.5 times its uses and 5 more, not a use sooner,
+    /// and the one it passed needs the same again to come back.
+    func testASymbolMovesRightOnceItIsClearlyUsedMore() {
+        var usage = usage(["?": 29, ",": 20, ".": 40])
+        XCTAssertFalse(usage.settle(), "29 is under 1.5 times 20")
+        type("?", 1, in: &usage)
+        XCTAssertTrue(usage.settle())
+        XCTAssertEqual(usage.row.suffix(3), [",", "?", "."])
+        type(",", 24, in: &usage)
+        XCTAssertFalse(usage.settle(), "44 to 30 does not swap them back")
+        type(",", 1, in: &usage)
+        XCTAssertTrue(usage.settle())
+        XCTAssertEqual(usage.row.suffix(3), ["?", ",", "."])
+
+        var few = self.usage(["-": 4])
+        XCTAssertFalse(few.settle(), "a few uses are no habit")
+        type("-", 1, in: &few)
+        XCTAssertTrue(few.settle())
+        XCTAssertEqual(few.row.last, "-")
+    }
+
+    /// A symbol passes every one it clearly beats, over a neighbour used about as much, and two
+    /// that move together keep their order.
+    func testASymbolPassesNeighboursUsedAboutEqually() {
+        var usage = usage(["!": 24, "?": 18, ",": 14, ".": 40])
+        XCTAssertTrue(usage.settle())
+        XCTAssertEqual(usage.row.suffix(4), ["?", ",", "!", "."])
+        XCTAssertFalse(usage.settle(), "settled once, it stays")
+
+        var together = self.usage(["!": 100, "?": 95, ",": 50, ".": 50])
+        XCTAssertTrue(together.settle())
+        XCTAssertEqual(together.row.suffix(4), [",", ".", "!", "?"])
     }
 
     /// Uses fade by half every `halfLife`, so an old habit gives way to a new one.
     func testUsesFadeByHalfEveryHalfLife() {
-        var usage = SymbolUsage()
-        let t = Date(timeIntervalSince1970: 1_000_000)
-        for _ in 0..<4 { usage.record("&", at: t) }
+        var usage = usage(["&": 4])
         usage.record("&", at: t.addingTimeInterval(SymbolUsage.halfLife))
         XCTAssertEqual(usage.counts["&"] ?? 0, 3, accuracy: 0.0001)
+    }
+
+    /// What the app saved while symbols kept their slots (its own encoder wrote this) opens
+    /// with its symbols and counts, sorted by use, and stays so once saved again.
+    func testARowSavedBeforeTheReorderKeepsItsSymbolsAndCounts() throws {
+        let saved = Data(##"{"counts":{"!":1,"#":4,"%":2,"'":3,"(":2,")":5,",":21,"-":9,".":14,":":3,"?":6},"row":["!","?",",",".","-","(",")",":","'","#"],"stamp":820000000}"##.utf8)
+        var usage = try JSONDecoder().decode(SymbolUsage.self, from: saved)
+        XCTAssertEqual(usage.row, ["!", "(", "'", ":", "#", ")", "?", "-", ".", ","])
+        XCTAssertEqual(usage.counts, ["!": 1, "#": 4, "%": 2, "'": 3, "(": 2, ")": 5, ",": 21, "-": 9, ".": 14, ":": 3, "?": 6])
+        XCTAssertFalse(usage.settle())
+        // ")" to 7 uses: more than "?", not clearly, so a second sort would move it.
+        let later = Date(timeIntervalSinceReferenceDate: 820_000_000)
+        for _ in 0..<2 { usage.record(")", at: later) }
+        XCTAssertEqual(try JSONDecoder().decode(SymbolUsage.self, from: JSONEncoder().encode(usage)), usage)
+
+        let untouched = Data(##"{"counts":{"!":1},"row":["!","?",",",".","-","(",")",":","\"","@"],"stamp":820000000}"##.utf8)
+        XCTAssertEqual(
+            try JSONDecoder().decode(SymbolUsage.self, from: untouched).row,
+            ["@", "\"", "(", ")", ":", "-", "?", ",", ".", "!"],
+            "unused symbols follow the starting row"
+        )
     }
 
     func testTheRowIsSavedAndResetInTheAppGroup() throws {
@@ -3937,11 +3998,37 @@ final class SymbolUsageTests: XCTestCase {
         let settings = FullKeyboardSettings(defaults: defaults)
         XCTAssertEqual(settings.symbolUsage.row, SymbolUsage.starting)
         var usage = settings.symbolUsage
-        for _ in 0..<3 { usage.record("~") }
+        type("~", 3, in: &usage)
+        XCTAssertTrue(usage.settle())
         settings.symbolUsage = usage
         XCTAssertEqual(FullKeyboardSettings(defaults: defaults).symbolUsage, usage)
         settings.resetSymbolUsage()
         XCTAssertEqual(settings.symbolUsage, SymbolUsage())
+    }
+
+    /// The keyboard syncs its settings every second while it is up, and no key moves then: the
+    /// row changes the next time the keyboard comes up, and later syncs keep it.
+    func testTheRowChangesOnlyAsTheKeyboardComesUp() {
+        let settings = FullKeyboardSettings()
+        let wasOn = settings.numberRow, wasUsage = settings.symbolUsage
+        defer {
+            settings.numberRow = wasOn
+            settings.symbolUsage = wasUsage
+        }
+        settings.numberRow = true
+        settings.resetSymbolUsage()
+        let view = FullKeyboardView(model: KeyboardViewModel(), target: FixtureTextTarget())
+        view.prepareForField()
+        let height = view.preferredHeight
+        for _ in 0..<8 { view.engine.countSymbol("-") }
+        view.syncSettings()
+        XCTAssertEqual(view.engine.symbolUsage?.row, SymbolUsage.starting)
+        let reordered = ["@", "\"", "(", ")", ":", "!", "?", ",", ".", "-"]
+        view.prepareForField()
+        XCTAssertEqual(view.engine.symbolUsage?.row, reordered)
+        view.syncSettings()
+        XCTAssertEqual(view.engine.symbolUsage?.row, reordered, "saved, so a sync doesn't undo it")
+        XCTAssertEqual(view.preferredHeight, height)
     }
 }
 

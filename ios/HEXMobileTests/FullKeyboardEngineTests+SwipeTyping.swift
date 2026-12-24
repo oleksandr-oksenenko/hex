@@ -103,7 +103,8 @@ extension FullKeyboardEngineTests {
     }
 
     /// With your symbols in the band, the letters page shows them in place of 1 to 0, the #+= page
-    /// keeps the digits, and a symbol you keep typing from another page takes a slot.
+    /// keeps the digits, and a symbol you keep typing from another page takes a slot the next time
+    /// the keyboard comes up.
     func testTheLettersPageBandLearnsYourSymbols() {
         var saved: SymbolUsage?
         engine.onSymbolUsageChange = { saved = $0 }
@@ -121,7 +122,10 @@ extension FullKeyboardEngineTests {
         }
         XCTAssertEqual(saved?.counts["#"] ?? 0, 3, accuracy: 0.001)
         tap(.layerSwitch(.letters))
-        XCTAssertEqual(engine.layout.keys.filter(\.isNumberRow).map(\.label), ["!", "?", ",", ".", "-", "(", ")", ":", "\"", "#"])
+        XCTAssertEqual(engine.layout.keys.filter(\.isNumberRow).map(\.label), SymbolUsage.starting, "no key moves while you type")
+        engine.settleSymbolRow()
+        XCTAssertEqual(engine.layout.keys.filter(\.isNumberRow).map(\.label), ["#", "\"", "(", ")", ":", "-", "!", "?", ",", "."])
+        XCTAssertEqual(saved?.row, engine.symbolUsage?.row)
     }
 
     /// Next-letter touch help never turns a digit into a letter or a letter into a digit: a tap

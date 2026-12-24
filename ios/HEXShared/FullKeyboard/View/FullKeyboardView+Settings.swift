@@ -27,7 +27,8 @@ extension FullKeyboardView {
             plane.setNeedsDisplay()
         }
         let shows = FullKeyboardSettings().numberRow
-        // Read each time the keyboard comes up, so Settings › Keyboard › Reset symbol row lands.
+        // Read on every sync, so Settings › Keyboard › Reset symbol row lands. This runs every
+        // second while you type, so the row is reordered in `prepareForField` instead.
         let usage = shows ? FullKeyboardSettings().symbolUsage : nil
         if engine.symbolUsage != usage { engine.symbolUsage = usage }
         guard engine.showsNumberRow != shows else { return }
