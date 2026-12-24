@@ -16,8 +16,24 @@ struct CustomVocabularyEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(terms, id: \.self) { term in
+        LazyVStack(alignment: .leading, spacing: 10) {
+            addField
+
+            if isAtLimit {
+                Text("Up to 2,000 terms")
+                    .font(.footnote)
+                    .foregroundStyle(HexTheme.textMuted)
+            }
+
+            if let notice {
+                Text(notice)
+                    .font(.footnote)
+                    .foregroundStyle(HexTheme.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            // The keyboard adds words as you tap them, so the latest, a typo among them, come first.
+            ForEach(terms.reversed(), id: \.self) { term in
                 HStack(spacing: 10) {
                     Text(term)
                         .font(.callout)
@@ -50,39 +66,10 @@ struct CustomVocabularyEditor: View {
                 )
             }
 
-            TextField("Add a word or phrase", text: $draft)
-                .font(.callout)
-                .foregroundStyle(HexTheme.textBase)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.done)
-                .onSubmit(add)
-                .onChange(of: draft) { _, _ in
-                    notice = nil
-                }
-                .disabled(isAtLimit)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 38)
-                .background(
-                    HexTheme.layer01,
-                    in: RoundedRectangle(
-                        cornerRadius: HexTheme.controlRadius,
-                        style: .continuous
-                    )
-                )
-                .opacity(isAtLimit ? 0.5 : 1)
-
-            if isAtLimit {
-                Text("Up to 100 terms")
+            if terms.count > CustomVocabularySettings.dictationTermCount {
+                Text("Dictation uses the first 100 you added")
                     .font(.footnote)
                     .foregroundStyle(HexTheme.textMuted)
-            }
-
-            if let notice {
-                Text(notice)
-                    .font(.footnote)
-                    .foregroundStyle(HexTheme.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Text(footer)
@@ -96,6 +83,30 @@ struct CustomVocabularyEditor: View {
         .onReceive(NotificationCenter.default.publisher(for: .hexWordsListsDidChange)) { _ in
             terms = settings.terms
         }
+    }
+
+    private var addField: some View {
+        TextField("Add a word or phrase", text: $draft)
+            .font(.callout)
+            .foregroundStyle(HexTheme.textBase)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.done)
+            .onSubmit(add)
+            .onChange(of: draft) { _, _ in
+                notice = nil
+            }
+            .disabled(isAtLimit)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 38)
+            .background(
+                HexTheme.layer01,
+                in: RoundedRectangle(
+                    cornerRadius: HexTheme.controlRadius,
+                    style: .continuous
+                )
+            )
+            .opacity(isAtLimit ? 0.5 : 1)
     }
 
     private func add() {
@@ -165,7 +176,7 @@ struct KeyboardVocabularyRow: View {
             SettingsPageScaffold(title: "Vocabulary") {
                 SettingsCard {
                     CustomVocabularyEditor(
-                        footer: String(localized: "Hold a word you typed in the keyboard's suggestions to add it. Dictation spells these too while Custom vocabulary is on.")
+                        footer: String(localized: "Tap a word Hex doesn't know in the keyboard's suggestions to add it. A Ukrainian word counts in its other forms too. Dictation spells these while Custom vocabulary is on.")
                     )
                     .padding(16)
                 }

@@ -84,6 +84,15 @@ final class AutocorrectEngine {
     private(set) var lexiconTerms: [String] = []
     private var systemLexiconTerms: [String] = []
     private(set) var vocabulary: [String] = []
+    private(set) var vocabularyIndex = VocabularyIndex()
+    /// Made when first asked for, as working them out reads the word lists.
+    var vocabularyForms: VocabularyForms {
+        if let made = madeVocabularyForms { return made }
+        let forms = makeVocabularyForms()
+        madeVocabularyForms = forms
+        return forms
+    }
+    private var madeVocabularyForms: VocabularyForms?
     private(set) var suppressedInSession: Set<String> = []
     /// Learn how I type: typos you fixed the same way twice, words you explicitly turned down, and
     /// single-word dictation fixes.
@@ -149,6 +158,8 @@ final class AutocorrectEngine {
     /// Bumped whenever a source of your own words changes, so the decoder's copy is rebuilt.
     private var userWordsRevision = 0
     private var userWordsBuilt: (revision: Int, model: ObjectIdentifier)?
+    /// The vocabulary's forms as the decoder reads words, while there are any.
+    private var formWords: TypingDecoder.UserWords?
     /// Bumped whenever your own words, the language or Suggest swear words change (Swipe
     /// typing rebuilds its lists then).
     var ownWordsRevision: Int { userWordsRevision }
@@ -250,6 +261,8 @@ final class AutocorrectEngine {
     func setVocabulary(_ terms: [String]) {
         guard terms != vocabulary else { return }
         vocabulary = terms
+        vocabularyIndex = VocabularyIndex(terms)
+        madeVocabularyForms = nil
         lexiconTerms = systemLexiconTerms + Self.vocabularyWords(terms)
         userWordsRevision += 1
         decoderCache = nil
@@ -376,6 +389,7 @@ final class AutocorrectEngine {
     /// Follows the keyboard layout. `available` is `UITextChecker.availableLanguages`.
     func setLanguage(_ language: KeyboardLanguage, available: [String] = UITextChecker.availableLanguages) {
         self.language = language
+        madeVocabularyForms = nil
         useOwnWords(TypingDecoderModel.bundled(language.rawValue))
         scopeLearnedWords()
         layoutLanguage = language
@@ -432,7 +446,7 @@ final class AutocorrectEngine {
         engine.layoutLetters = layoutLetters
         engine.lexiconShortcuts = lexiconShortcuts
         engine.systemLexiconTerms = systemLexiconTerms
-        engine.vocabulary = vocabulary
+        engine.setVocabulary(vocabulary)
         engine.lexiconTerms = lexiconTerms
         if !learnsPerLanguage { engine.learning = learning }
         engine.allowsSwearing = allowsSwearing
@@ -777,7 +791,7 @@ final class AutocorrectEngine {
                     ?? suggestionSearch(token: token, before: beforeInput, predictionModel: model).unfinished
                 let readings = corrects ? decoderDecision(for: token)?.readings ?? [] : []
                 for reading in (unfinished + readings).sorted(by: { $0.cost < $1.cost })
-                where pool.count < end && mayOffer(reading.text, replacing: token)
+                where pool.count < end && !isVocabularyForm(reading.text) && mayOffer(reading.text, replacing: token)
                     && (corrects || reading.text.hasPrefix(lower)) {
                     let text = cased(stripSpelling(of: reading.text), typed: token)
                     if !has(text), text.caseInsensitiveCompare(token) != .orderedSame { pool.append(text) }
@@ -790,7 +804,7 @@ final class AutocorrectEngine {
 
         // Spatial autocorrect's other readings of your taps.
         if corrects, let decision = decoderDecision(for: token) {
-            for reading in decision.readings where pool.count < end && mayOffer(reading.text, replacing: token) {
+            for reading in decision.readings where pool.count < end && !isVocabularyForm(reading.text) && mayOffer(reading.text, replacing: token) {
                 let text = cased(stripSpelling(of: reading.text), typed: token)
                 if !has(text) {
                     pool.append(text)
@@ -827,6 +841,14 @@ final class AutocorrectEngine {
             for item in rankedCompletions(for: token) where item != token && !has(item) {
                 pool.append(item)
                 if pool.count >= end { break }
+            }
+        }
+        // The forms worked out from your vocabulary, below every word Hex knows.
+        if pool.count < end, !vocabularyForms.isEmpty {
+            let read = corrects ? decoderDecision(for: token)?.readings.map(\.text).filter(isVocabularyForm) ?? [] : []
+            for form in read + [vocabularyForms.completion(of: lower)].compactMap({ $0 }) where pool.count < end && mayOffer(form, replacing: token) {
+                let text = cased(form, typed: token)
+                if !has(text) { pool.append(text) }
             }
         }
         return Array(pool.dropFirst(start).prefix(max(0, limit)))
@@ -1027,7 +1049,8 @@ final class AutocorrectEngine {
         let lower = token.lowercased()
         if Self.shorthandAllowlist.contains(lower) || learnedWords.contains(lower)
             || lexiconTerms.contains(where: { $0.lowercased() == lower })
-            || learning.dictationWords.contains(where: { mayOffer($0) && $0.lowercased() == lower }) {
+            || learning.dictationWords.contains(where: { mayOffer($0) && $0.lowercased() == lower })
+            || vocabularyForms.byLetters[lower] != nil {
             return true
         }
         guard checker.isWordValid(token) else { return false }
@@ -1255,13 +1278,15 @@ final class AutocorrectEngine {
     }
 
     /// Whether `word`, capitals and all, is one of your own spellings: a Contacts name or
-    /// other `UILexicon` term, a text replacement's output, a word you explicitly kept, or a fix
-    /// Hex learned from you. Auto-capitalization off leaves their capitals alone, except a
-    /// capital that `withoutStrayCapital` drops: a Contacts name or learned fix that is also a
-    /// common word ("Will", "World") stays lowercase mid-sentence either way.
+    /// other `UILexicon` term, a vocabulary word or a form of one, a text replacement's output,
+    /// a word you explicitly kept, or a fix Hex learned from you. Auto-capitalization off leaves
+    /// their capitals alone, except a capital that `withoutStrayCapital` drops: a Contacts name
+    /// or learned fix that is also a common word ("Will", "World") stays lowercase mid-sentence
+    /// either way.
     func isOwnSpelling(_ word: String) -> Bool {
         lexiconShortcuts.values.contains(word)
-            || ((lexiconTerms.contains(word) || learning.typos.values.contains(word) || learnedWords.words.contains(word))
+            || ((lexiconTerms.contains(word) || learning.typos.values.contains(word) || learnedWords.words.contains(word)
+                 || vocabularyForms.byLetters[word.lowercased()] == word)
                 && withoutStrayCapital(word, typed: "") == word)
     }
 
@@ -1318,7 +1343,8 @@ final class AutocorrectEngine {
             token: token, previous: Self.previousWord(before ?? "", token: token),
             valid: known || preciseUnknownTwoLetter,
             needsPartnerDecision: workingPartner?.knowsAsTyped(token) == true,
-            vocabularySpellings: Set(Self.vocabularyWords(vocabulary) + learning.dictationWords.filter { mayOffer($0) }),
+            vocabularySpellings: vocabularyIndex.spellings.union(learning.dictationWords.filter { mayOffer($0) }),
+            forms: formWords,
             model: predictionModel?.language == language.rawValue ? predictionModel : nil,
             neural: neuralSnapshot(before: before, token: token),
             offensive: offensiveWords, swearing: allowsSwearing,
@@ -1445,6 +1471,8 @@ final class AutocorrectEngine {
         let learned = (learnedWords.words + learning.dictationWords + Array(learning.typos.values)).filter { mayOffer($0) }
         let words = lexiconTerms + Array(lexiconShortcuts.values) + learned
         decoder?.userWords = TypingDecoder.UserWords(words, model: model)
+        let forms = vocabularyForms.all.filter { mayOffer($0) }
+        formWords = forms.isEmpty ? nil : TypingDecoder.UserWords(forms, model: model)
         decoder?.neverSuggest = TypingDecoder.NeverSuggest(offensiveWords.blocked(allowSwearing: allowsSwearing), model: model)
         userWordsBuilt = (userWordsRevision, id)
         decoderCache = nil

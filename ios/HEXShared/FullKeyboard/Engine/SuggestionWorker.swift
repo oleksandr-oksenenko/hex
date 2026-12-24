@@ -13,6 +13,9 @@ nonisolated struct SuggestionSearch: Sendable {
     var valid: Bool
     var needsPartnerDecision: Bool
     var vocabularySpellings: Set<String>
+    /// The forms worked out from your vocabulary (`AutocorrectEngine.VocabularyForms`), when it
+    /// has any. They are guesses, so the decoder's own words leave them out.
+    var forms: TypingDecoder.UserWords?
     var model: TypingDecoderModel?
     /// The boundary's odds for the word being typed, when they are ready (Labs › Smart
     /// context autocorrect): the worker reranks completions with them, as the keys do.
@@ -58,9 +61,26 @@ nonisolated struct SuggestionSearch: Sendable {
             || ownTerms.contains { $0.caseInsensitiveCompare(word) == .orderedSame }
     }
 
+    /// The decoder's decision without your vocabulary's forms, and only for a word Hex doesn't
+    /// know a second one with them: a form is read after every other reading, and space puts it
+    /// in only where nothing else goes in and it is as clear as a fix of a word Hex knows must be.
     func decide(valid: Bool) -> TypingDecoder.Decision? {
-        guard var decoder, let keys, token.count >= 2, taps.count == token.count,
-              !token.contains("'") else { return nil }
+        guard let decoder else { return nil }
+        var result = decide(with: decoder, valid: valid)
+        guard !valid, let forms, result != nil else { return result }
+        var guessing = decoder
+        guessing.userWords = forms
+        guessing.parameters.autoMargin = decoder.parameters.validMargin
+        guard let guess = decide(with: guessing, valid: false) else { return result }
+        func isForm(_ word: String) -> Bool { decoder.model.encode(word.lowercased()).flatMap(forms.index(of:)) != nil }
+        result?.readings += guess.readings.filter { isForm($0.text) }
+        if result?.replacement == nil, let form = guess.replacement, isForm(form) { result?.replacement = form }
+        return result
+    }
+
+    private func decide(with decoder: TypingDecoder, valid: Bool) -> TypingDecoder.Decision? {
+        var decoder = decoder
+        guard let keys, token.count >= 2, taps.count == token.count, !token.contains("'") else { return nil }
         let lower = token.lowercased()
         if token != lower { decoder.parameters.contextualValidMargin = decoder.parameters.validMargin }
         func ownCapitals(_ word: String) -> Bool {

@@ -305,7 +305,7 @@ become replacements come last.
 | Same term (desktop: the key; phone: lowercase letters and digits only, so "Next.js" = "NextJS") | gains the spellings it lacks, up to 16; your casing stays; counted as updated, or already there if nothing was new | already there |
 | Term's spellings | kept on the term | each becomes a replacement `spelling → term`, after the file's own replacements, in the **Replacements** part |
 | Term with fewer than 2 letters or digits ("C#") | added | not kept (`tooShortForThisDevice`); its spellings still become replacements |
-| Term list full | `overDeviceLimit` (500) | `overDeviceLimit` (100) |
+| Term list full | `overDeviceLimit` (500) | `overDeviceLimit` (Android 100, iPhone 2,000 in Hex UA) |
 | New replacement (heard key not in the list) | added at the end of the Global mode's list | added at the end of Word replacements |
 | Same heard key, same `write` (after NFC) | already there | already there |
 | Same heard key, another `write`: a **clash** | yours stays unless the person picks theirs, which replaces the output in place | the same |

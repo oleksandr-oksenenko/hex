@@ -237,7 +237,7 @@ final class CustomVocabularySettingsTests: XCTestCase {
             "  Claude  ", "", "   ", "claude", "OpenCode", "open code",
             "C++", "C#", "a", tooLong, longestAllowed,
         ]
-        rawTerms += (1...105).map { "Term \($0)" }
+        rawTerms += (1...CustomVocabularySettings.maxTermCount + 5).map { "Term \($0)" }
 
         settings.terms = rawTerms
         let saved = settings.terms
@@ -252,7 +252,7 @@ final class CustomVocabularySettingsTests: XCTestCase {
         XCTAssertFalse(saved.contains("C#"))
         XCTAssertFalse(saved.contains("a"))
         XCTAssertFalse(saved.contains("open code"))
-        XCTAssertEqual(saved.last, "Term 97")
+        XCTAssertEqual(saved.last, "Term \(CustomVocabularySettings.maxTermCount - 3)")
     }
 }
 

@@ -331,7 +331,7 @@ struct HexWordsReviewSheet: View {
         case .tooShortForThisDevice:
             String(localized: "\(count) terms have fewer than 2 letters or digits, too short for this iPhone: \(examples)")
         case .overDeviceLimit:
-            String(localized: "\(count) didn’t fit, as this iPhone keeps up to 100 terms and 1,000 replacements: \(examples)")
+            String(localized: "\(count) didn’t fit, as this iPhone keeps up to 2,000 terms and 1,000 replacements: \(examples)")
         case .deletionNotSupported:
             String(localized: "\(count) replacements write nothing, or only spaces or line breaks, which this iPhone can't do yet: \(examples)")
         case .duplicate:

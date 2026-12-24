@@ -85,6 +85,10 @@ final class SwipeTyping {
 
     var clock: () -> TimeInterval = { CACurrentMediaTime() }
 
+    /// A form worked out from your vocabulary (`VocabularyForms`), which may be a wrong guess,
+    /// costs more than the Ukrainian model's rarest word (15.5): on one path the word comes first.
+    static let vocabularyFormCost = 16.0
+
     init(engine: FullKeyboardEngine, model: TypingDecoderModel) {
         self.engine = engine
         decoder = SwipeDecoder(model: model)
@@ -114,6 +118,7 @@ final class SwipeTyping {
             extra.add(AutocorrectEngine.englishContractions, cost: { SwipeDecoder.costOfContraction($0) }, model: model, contractions: true)
         }
         extra.add(autocorrect.ownWords, cost: SwipeDecoder.ownWordCost, model: model)
+        extra.add(autocorrect.vocabularyForms.all.filter { autocorrect.mayOffer($0) }, cost: Self.vocabularyFormCost, model: model)
         decoder.configureWords(neverSuggest: blocked, extraWords: extra)
     }
 

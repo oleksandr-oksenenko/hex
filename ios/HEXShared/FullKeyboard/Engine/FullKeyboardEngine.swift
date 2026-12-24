@@ -279,6 +279,10 @@ final class FullKeyboardEngine {
     var onChange: (() -> Void)?
     /// A counted symbol or a settled row changed `symbolUsage`; the view saves it to the App Group.
     var onSymbolUsageChange: ((SymbolUsage) -> Void)?
+    /// A word Hex doesn't know was tapped to keep it as typed (`AutocorrectEngine.isNewWord`): the
+    /// view adds it to the vocabulary; false when it couldn't. Called while the word is still
+    /// before the cursor.
+    var addsNewWord: ((String) -> Bool)?
     /// Called after the keys typed or deleted anything.
     var onEdit: (() -> Void)?
     /// Called when an accent cell ticks, for selection haptics.
@@ -570,6 +574,10 @@ final class FullKeyboardEngine {
                 TypingLogField("candidates", TypingLogger.candidates(suggestions)),
             ])
         }
+        // Tapping a word Hex doesn't know adds it to your vocabulary, which keeps it from then
+        // on. Nothing else learns it, so taking it out again leaves nothing behind.
+        let isAdded = suggestion.kind == .keepLiteral
+            && replacing.map { autocorrect.isNewWord($0) && addsNewWord?($0) == true } == true
         if let journal = learning {
             let token = replacing
             if let token, !token.isEmpty, token != suggestion.replacement {
@@ -577,7 +585,7 @@ final class FullKeyboardEngine {
             } else {
                 journal.didFinish(word: token, language: autocorrect.language.rawValue)
                 // Tapping what you typed over the autocorrection space would apply turns it down.
-                if suggestion.kind == .keepLiteral, let token,
+                if suggestion.kind == .keepLiteral, !isAdded, let token,
                    let autoFix = suggestions.first(where: \.willAutoReplace) {
                     let language = (autocorrect.lastFixLanguage ?? autocorrect.language).rawValue
                     journal.record(.keptTyped, typed: autoFix.replacement, final: token, language: language)
@@ -596,7 +604,7 @@ final class FullKeyboardEngine {
                     target.deleteBackward()
                 }
             }
-            if suggestion.kind == .keepLiteral {
+            if suggestion.kind == .keepLiteral, !isAdded {
                 autocorrect.suppressAndKeep(token)
             }
         }

@@ -71,9 +71,11 @@ final class FullKeyboardView: UIView {
     var stripWasHiddenBeforeSelection = false
     var selectionTookStrip = false
 
-    /// A word you typed whose slot you held: the strip offers Add to vocabulary until the text
+    /// What the strip says about a word you tapped or held and your vocabulary, until the text
     /// changes (`FullKeyboardView+Vocabulary`).
-    var vocabularyOffer: String?
+    var vocabularyOffer: VocabularyOffer?
+    /// A word just tapped, until it is in the text and the strip can say what became of it.
+    var tappedWord: VocabularyOffer?
     private var undoHideWork: DispatchWorkItem?
     /// The Hex key was tapped without Full Access: the strip says what dictation needs.
     var showsFullAccessHint = false
@@ -219,7 +221,9 @@ final class FullKeyboardView: UIView {
                 self.recordEmojiUse(suggestion.replacement)
             }
             self.engine.acceptSuggestion(suggestion)
+            self.showTappedWord()
         }
+        engine.addsNewWord = { [weak self] word in self?.addTappedWord(word) ?? false }
         stripView.onHoldSuggestion = { [weak self] suggestion in self?.offerVocabulary(suggestion) }
         stripView.onUndoDictation = { [weak self] in self?.undoDictation() }
         stripView.onPaste = { [weak self] in self?.pasteFromClipboard() }
@@ -238,10 +242,7 @@ final class FullKeyboardView: UIView {
                 self.openPasteSettingsFromHint()
                 return
             }
-            if let word = self.vocabularyOffer {
-                self.addToVocabulary(word)
-                return
-            }
+            if let offer = self.vocabularyOffer { return self.takeVocabularyOffer(offer) }
             if self.stoppedNotice != nil {
                 self.model.onPasteDictation?()
                 return self.refreshStrip()
@@ -334,7 +335,7 @@ final class FullKeyboardView: UIView {
         engine.performBatchUpdates {
             engine.autocorrect.isEnabled = initialSettings.autocorrect
             engine.autocorrect.allowsSwearing = initialSettings.suggestSwearWords
-            engine.autocorrect.setVocabulary(CustomVocabularySettings().terms)
+            syncVocabulary()
             engine.autoCapitalizes = initialSettings.autoCapitalization
             engine.showsKeyPopups = initialSettings.keyPopups
             StripMotion.animatesSuggestions = initialSettings.animateSuggestions

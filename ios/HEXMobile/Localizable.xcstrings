@@ -1626,12 +1626,12 @@
         }
       }
     },
-    "Hold a word you typed in the keyboard's suggestions to add it. Dictation spells these too while Custom vocabulary is on." : {
+    "Tap a word Hex doesn't know in the keyboard's suggestions to add it. A Ukrainian word counts in its other forms too. Dictation spells these while Custom vocabulary is on." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在键盘的建议栏中按住你输入的词即可添加。打开“自定词汇”时，听写也会按这些拼写。"
+            "value" : "在键盘的建议栏中轻点 Hex 不认识的词即可添加。乌克兰语单词的其他词形也算在内。打开“自定词汇”时，听写也会按这些拼写。"
           }
         }
       }
@@ -3285,6 +3285,56 @@
         }
       }
     },
+    "Added to vocabulary" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加到词汇表"
+          }
+        }
+      }
+    },
+    "Added to this keyboard only" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅添加到此键盘"
+          }
+        }
+      }
+    },
+    "In your vocabulary" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的词汇表中"
+          }
+        }
+      }
+    },
+    "Vocabulary is full" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "词汇表已满"
+          }
+        }
+      }
+    },
+    "Dictation uses the first 100 you added" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "听写使用最先添加的 100 个"
+          }
+        }
+      }
+    },
     "Add to vocabulary" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3708,12 +3758,12 @@
         }
       }
     },
-    "Up to 100 terms" : {
+    "Up to 2,000 terms" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最多 100 个词条"
+            "value" : "最多 2,000 个词条"
           }
         }
       }
@@ -6067,12 +6117,12 @@
         }
       }
     },
-    "%lld didn’t fit, as this iPhone keeps up to 100 terms and 1,000 replacements: %@" : {
+    "%lld didn’t fit, as this iPhone keeps up to 2,000 terms and 1,000 replacements: %@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 项放不下，这台 iPhone 最多保存 100 个词汇和 1,000 条替换：%@"
+            "value" : "%lld 项放不下，这台 iPhone 最多保存 2,000 个词汇和 1,000 条替换：%@"
           }
         }
       }

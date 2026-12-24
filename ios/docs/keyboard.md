@@ -72,7 +72,7 @@ word is: an empty slot, beside the Hex key, or a bar with nothing in it,
 through the Hex key's own path (`HexKeyGesture`, `hexKeyHeld`), but not
 while the bar shows the Full Access hint or a notice. A tap there does nothing,
 a slide cancels it, and a word's slot keeps its tap and its hold (Add to
-vocabulary). The bar's Paste is plain text on the words' line, and Undo dictation,
+vocabulary, or Remove). The bar's Paste is plain text on the words' line, and Undo dictation,
 Paste and Next keyboard centre on the keyboard's middle, not the strip's. Paste shows
 only while the field is empty, as Apple's keyboard offers a copy, and Code
 from Messages only in an empty one-time-code field with a number pad or with
@@ -156,7 +156,8 @@ autocorrect count (`TypingJournal.allows`). Nothing leaves the iPhone.
 - **Your own words (`LearnedWordsStore`, `keyboard.learnedWords` in the App Group):**
   words space leaves alone and reads your slips as ("moonquikl" becomes "moonquill"),
   10,000 at most. A word gets there two ways. Kept over an autocorrection (tapping what
-  you typed in the strip, taking a correction back, or erasing it and typing the word
+  you typed in the strip when Hex knows the word, as an unknown one goes into the vocabulary
+  instead ([dictation.md](dictation.md#custom-vocabulary-settings--dictation--custom-vocabulary)), taking a correction back, or erasing it and typing the word
   again): the first keep stores words of three or more letters and known two-letter words,
   with Learn how I type on or off, while an unknown two-letter token requires two keeps in
   any session (counted beside the list in `pending` while Learn how I type is on; `TypingLearning`
@@ -398,6 +399,37 @@ languages keep corrections first and completions up to six letters. On a synthet
 first model); typed at the key centres, 99.66% of words come out right (99.56%), and from the second
 letter to the last but one the strip shows the word 54.63% of the time (35.36%). Swipe
 typing reads Ukrainian by default.
+
+### Ukrainian word forms
+
+A word in Hex's vocabulary list counts in its other forms (`UkrainianWordForms`,
+`AutocorrectEngine.VocabularyForms`), worked out from its ending when the keyboard needs them,
+in Ukrainian only, and never stored or listed: removing the word removes them. `uk.forms`
+(449,273 bytes) holds the endings, built by `scripts/build-ukrainian-forms.py` from the same
+pinned uk_UA dictionary. The longest ending the file has, up to seven letters, decides, and a
+form is made only where at least 90% of the dictionary's words with that ending have it, so an
+ambiguous ending gives few forms or none ("деплой" has no plural, "вайб" no forms). A lowercase
+word that looks like an adverb ("крінжово") gets none.
+
+Some forms are wrong guesses, so they stand below every word Hex knows. A form Hex knows as a
+word is left out. Typed, a form is kept as typed. The strip offers one after its other words.
+Space puts one in only for a word Hex doesn't know, where it would put in nothing else and the
+taps are as clear as fixing a known word takes (`SuggestionSearch.decide`). Swipe typing gives
+one a higher cost than the model's rarest word.
+
+Measured on dictionary words left out of the build (seed 11): of a word's real forms, how many
+it makes, and how many of those it makes are wrong.
+
+| Words | Added in the basic form | Added in another form |
+| --- | --- | --- |
+| Nouns | 77% / 3.4% | 68% / 4.9% |
+| Adjectives | 98% / under 0.1% | 83% / 0.1% |
+| Verbs | 72% / 3.1% | 42% / 1.1% |
+| First names | 58% / 3.5% | 34% / 5.1% |
+| Surnames | 67% / 4.9% | 44% / 2.9% |
+| Places | 69% / 3.0% | 52% / 6.5% |
+| Loanwords | 67% / 4.1% | 43% / 4.2% |
+| New in a later dictionary (6.8.6) | 85% / 3.6% | 60% / 3.3% |
 
 ## German spatial autocorrect (Settings › Labs › German spatial autocorrect)
 
@@ -1333,7 +1365,8 @@ chip, but shows no typing or next-word suggestions, swipe readings, typed or fin
 emoji, or the chip that keeps what you typed while a correction is still ahead (keep literal).
 Autocorrect still corrects on space, and the chip that puts back what it replaced (`.revert`)
 stays after Delete. With no words offered, tapping the left slot to keep what you typed
-mid-word and holding a word to add it to Custom vocabulary are gone. Off, the strip suggests
+mid-word, which adds a word Hex doesn't know to Custom vocabulary, and holding a word to add
+or remove it are gone. Off, the strip suggests
 exactly as it did.
 
 A word that changes rolls to the new one, but only once the keyboard is on screen

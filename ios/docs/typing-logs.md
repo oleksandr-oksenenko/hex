@@ -236,6 +236,9 @@ Taps that aren't text: `action`:
   older logs without it had a 10 pt slide start it), `trackpad_end` (`id`, `offset`: total
   UTF-16 units; with Two-thumb selection on, the space bar's own lift writes it even while the
   other thumb keeps selecting), followed by a `context` (`trackpad`);
+- `vocabulary_tap_add` (a word Hex doesn't know was tapped and added to the vocabulary),
+  `vocabulary_offer` and `vocabulary_offer_remove` (a held word's chip shown),
+  `vocabulary_add` and `vocabulary_remove` (a chip tapped, Undo included);
 - `selection_start` (`id`, the second finger; `thumb: second`, `anchor`: the cursor's
   UTF-16 offset into the trackpad's known text, which is what the selection lays out),
   `selection_end` (`id`, `empty: true` when both

@@ -188,11 +188,7 @@ extension FullKeyboardView {
                 engine.autocorrect.isEnabled = wantsAutocorrect
                 engine.refreshSuggestions()
             }
-            let vocabulary = CustomVocabularySettings().terms
-            if engine.autocorrect.vocabulary != vocabulary {
-                engine.autocorrect.setVocabulary(vocabulary)
-                engine.refreshSuggestions()
-            }
+            if syncVocabulary() { engine.refreshSuggestions() }
             let wantsSwearing = kbSettings.suggestSwearWords
             if engine.autocorrect.allowsSwearing != wantsSwearing {
                 engine.autocorrect.allowsSwearing = wantsSwearing

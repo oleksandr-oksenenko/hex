@@ -305,7 +305,8 @@ struct AcknowledgementsView: View {
         Entry(
             title: "Ukrainian spelling dictionary",
             body: """
-            Ukrainian words are checked against the Ukrainian spelling dictionary for LibreOffice \
+            Ukrainian words are checked against, and the endings that give your vocabulary's words \
+            their other forms (uk.forms) are taken from, the Ukrainian spelling dictionary for LibreOffice \
             (uk_UA, based on the dict_uk project, github.com/brown-uk/dict_uk) by Andriy Rysin and \
             contributors, used under the Mozilla Public License 1.1 \
             (github.com/LibreOffice/dictionaries/tree/master/uk_UA).

@@ -75,7 +75,7 @@ nonisolated enum DictationCorrections {
             let key = VocabularySpelling.normalizedKey(term)
             guard key.count >= 2, seen.insert(key).inserted else { continue }
             hints.append(term)
-            if hints.count == CustomVocabularySettings.maxTermCount { break }
+            if hints.count == CustomVocabularySettings.dictationTermCount { break }
         }
         return hints
     }

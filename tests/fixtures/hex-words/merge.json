@@ -426,6 +426,7 @@
     {
       "name": "Phone: the list holds 100 terms, so the first new term fills it and the rest are over the limit",
       "receiver": "phone",
+      "limits": {"terms": 100},
       "before": {
         "vocabulary": [
           "Term 01",

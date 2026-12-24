@@ -53,16 +53,36 @@ extension AutocorrectEngine {
         return true
     }
 
-    /// `knowsAsTyped`, or the word in lowercase or with its first capital (a name), or the
-    /// typing model's.
+    /// Whether tapping `token`, typed as it is, adds it to your vocabulary: no dictionary, typing
+    /// model, bilingual partner, chat shorthand, Contacts name, text replacement or vocabulary
+    /// entry has it. A word only learned (`learnedWords`) still counts as new, as that list
+    /// neither shows nor completes it. An elision or a contraction of a known word is no new
+    /// word; in Ukrainian an apostrophe is a letter and joins nothing.
+    func isNewWord(_ token: String) -> Bool {
+        let lower = token.lowercased()
+        func listed(_ word: String) -> Bool { isInWordLists(word) || workingPartner?.isInWordLists(word) == true }
+        guard hasWords, VocabularySpelling.normalizedKey(token).count >= 2, !listed(token), vocabularyTerm(for: token) == nil,
+              textReplacement(before: token) == nil, !Self.shorthandAllowlist.contains(lower),
+              !lexiconTerms.contains(where: { $0.lowercased() == lower }) else { return false }
+        guard language != .ukrainian, token.contains("'"),
+              let part = token.split(separator: "'" as Character).max(by: { $0.count < $1.count }) else { return true }
+        return part.count >= 3 && !listed(String(part))
+    }
+
+    /// `isInWordLists`, or `knowsAsTyped`, or your vocabulary's.
     private func knows(_ token: String) -> Bool {
+        isInWordLists(token) || knowsAsTyped(token) || vocabularyTerm(for: token) != nil
+    }
+
+    /// Whether the dictionary has the word, as it is, in lowercase or with its first capital (a
+    /// name), or the typing model does.
+    func isInWordLists(_ token: String) -> Bool {
         let lower = token.lowercased()
         // The dictionary first: it answers for nearly every word typed, from its cache.
         if checker.isWordValid(token) || checker.isWordValid(lower) { return true }
         if let first = lower.first, checker.isWordValid(first.uppercased() + lower.dropFirst()) { return true }
-        if let model = contextModel ?? decoder?.model, model.language == language.rawValue,
-           model.index(of: lower) != nil || modelSpelling(of: lower) != nil { return true }
-        return knowsAsTyped(token) || vocabularyTerm(for: token) != nil
+        guard let model = contextModel ?? decoder?.model, model.language == language.rawValue else { return false }
+        return model.index(of: lower) != nil || modelSpelling(of: lower) != nil
     }
 
     /// Whether the dictionary's guesses for `lower` include a word one edit away (a letter

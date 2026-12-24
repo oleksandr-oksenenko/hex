@@ -601,17 +601,34 @@ English cleanup runs in the Hex app, not in the keyboard.
 ## Custom vocabulary (Settings › Dictation › Custom vocabulary)
 
 Off by default.
-A local list of up to 100 names and phrases, applied to every engine, in the
-app and in-keyboard dictation. The full keyboard uses the same list whether or not the
+A local list of up to 2,000 names and phrases (`CustomVocabularySettings.maxTermCount`),
+the newest at the top in Settings. Dictation uses the 100 added first
+(`dictationTermCount`, Apple's contextual-string limit), in every engine, in the
+app and in-keyboard dictation, so words tapped in the keyboard past those never push
+one out of dictation. The full keyboard uses the same list whether or not the
 switch is on (Settings › Keyboard › Vocabulary edits it too; TestFlight build 56:
 "custom dictionary for uncommon programmer slang"): its words, and each word of a
 phrase, are never autocorrected away, a different case is put right on space ("github"
 → "GitHub"), the strip completes them before the dictionary's words ("kub" →
 "kubectl") with no spelling guesses for them, Swipe typing reads them as your own words,
-and a bilingual partner shares them. Holding the word you typed in the strip's left slot
-offers **Add to vocabulary** there (`FullKeyboardView+Vocabulary`; a capital only a
-sentence's start gave the word is left out); without Full Access
-the keyboard can't write the App Group, so the word is kept for that session only.
+and a bilingual partner shares them.
+
+Tapping the word you typed, in the strip's left slot, adds it when Hex doesn't know it
+(`FullKeyboardView+Vocabulary`, `AutocorrectEngine.isNewWord`): no dictionary, typing model,
+bilingual partner, chat shorthand, Contacts name, text replacement, vocabulary word or form
+of one has it. A capital only a sentence's start gave the word is left out. The strip says
+**Added to vocabulary** with **Undo** for 6 s or until the text changes; Undo takes the word
+out and nothing else has learned it, so a typo is corrected again. Tapping a word Hex knows
+adds nothing and keeps it as typed, as before. Holding the slot offers **Add to vocabulary**
+for any other word and **Remove** for one of the list's. Without Full Access the keyboard
+can't write the App Group, so the word waits in the keyboard's own defaults
+(`KeyboardVocabulary`; the strip says **Added to this keyboard only**), works there at once
+and after a restart, and joins the list the first time the keyboard has Full Access.
+
+In Ukrainian a vocabulary word counts in its other forms too ("деплой" → "деплою",
+"деплоєм"): [keyboard.md](keyboard.md#ukrainian-word-forms). The list shows the word alone,
+and dictation doesn't use the forms.
+
 Before this the keys knew only iOS's text replacements and Contacts names
 (`requestSupplementaryLexicon`), never Hex's list. After
 transcription, matching words are rewritten to the listed spelling across
