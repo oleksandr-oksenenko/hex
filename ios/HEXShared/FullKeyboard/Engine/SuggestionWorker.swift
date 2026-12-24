@@ -25,13 +25,15 @@ nonisolated struct SuggestionSearch: Sendable {
         var decision: TypingDecoder.Decision?
         var partnerDecision: TypingDecoder.Decision?
         var completions: [String]
+        var unfinished: [TypingDecoder.Reading] = []
     }
 
     func run() -> Result {
         Result(
             decision: decide(valid: valid),
             partnerDecision: needsPartnerDecision && !valid ? decide(valid: true) : nil,
-            completions: completions
+            completions: completions,
+            unfinished: unfinished
         )
     }
 
@@ -39,8 +41,16 @@ nonisolated struct SuggestionSearch: Sendable {
     /// longer than six letters is only read once the neural model has the word's boundary
     /// (`neural`), whose odds rerank them; without it, the strip completes exactly as before.
     private var completions: [String] {
-        guard let model, neural != nil || token.count <= 6 else { return [] }
+        guard let model, neural != nil || token.count <= model.shortPrefix else { return [] }
         return model.completions(of: token.lowercased(), after: previous, allowing: allows, neural: neural)
+    }
+
+    /// What the word being typed may become, in a language whose strip weighs that beside its
+    /// corrections (`TypingDecoderModel.weighsUnfinished`).
+    var unfinished: [TypingDecoder.Reading] {
+        guard let decoder, let keys, let model, model.weighsUnfinished, token.count >= 2, taps.count == token.count,
+              !token.contains("'") else { return [] }
+        return decoder.unfinished(taps: taps, typed: token.lowercased(), previous: previous, keys: keys, allowing: allows)
     }
 
     func allows(_ word: String) -> Bool {

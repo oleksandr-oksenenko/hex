@@ -198,16 +198,35 @@ nonisolated final class TypingDecoderModel: @unchecked Sendable {
     func completions(
         of prefix: String, after previous: String?, allowing: (String) -> Bool, neural: TypingLMSnapshot? = nil
     ) -> [String] {
-        guard let codes = encode(prefix), (1...(neural == nil ? 6 : 12)).contains(codes.count) else { return [] }
+        guard let codes = encode(prefix), (1...(neural == nil ? shortPrefix : 12)).contains(codes.count) else { return [] }
         var lo = 0, hi = wordCount
         for (depth, code) in codes.enumerated() {
             (lo, hi) = narrow(lo, hi, depth: depth, byte: Int(code))
             if lo == hi { return [] }
         }
+        // The neural model weighs a broad pool: the typing model's best few would otherwise
+        // fill both slots before a word it likes better was looked at.
+        let best = likeliest(
+            in: lo..<hi, lengths: (codes.count + 1)...(codes.count + 8), after: previous.flatMap { index(of: $0) },
+            keep: neural == nil ? 2 : 16, allowing: allowing
+        )
+        guard let neural else { return best.map(\.text) }
+        return neuralCompletions(best, prefix: prefix, previous: previous, neural: neural, allowing: allowing)
+    }
+
+    /// The `keep` likeliest words of `range` (which share a prefix) with a length in `lengths`,
+    /// after the word at index `previous` when there is one, the likeliest first. `cost` is in
+    /// eighths of a nat; between equal ones the commoner word comes first. `pairsOnly` keeps to
+    /// words the model has as a pair with `previous`.
+    fileprivate func likeliest(
+        in range: Range<Int>, lengths: ClosedRange<Int>, after previous: Int?, keep: Int, pairsOnly: Bool = false,
+        allowing: (String) -> Bool
+    ) -> [(rank: Int, cost: Int, index: Int, text: String)] {
+        let lo = range.lowerBound, hi = range.upperBound
         var link = 0, end = 0
-        if let previous, let a = index(of: previous) {
-            link = Int(base.loadUnaligned(fromByteOffset: pairRowsAt + 4 * a, as: UInt32.self))
-            end = Int(base.loadUnaligned(fromByteOffset: pairRowsAt + 4 * (a + 1), as: UInt32.self))
+        if let previous {
+            link = Int(base.loadUnaligned(fromByteOffset: pairRowsAt + 4 * previous, as: UInt32.self))
+            end = Int(base.loadUnaligned(fromByteOffset: pairRowsAt + 4 * (previous + 1), as: UInt32.self))
             guard link <= end, end <= bigramCount else { return [] }
             var upper = end
             while link < upper {
@@ -215,31 +234,42 @@ nonisolated final class TypingDecoderModel: @unchecked Sendable {
                 if follower(mid) < lo { link = mid + 1 } else { upper = mid }
             }
         }
-        // The neural model weighs a broad pool: the typing model's best few would otherwise
-        // fill both slots before a word it likes better was looked at.
-        let keep = neural == nil ? 2 : 16
         var best: [(rank: Int, cost: Int, index: Int, text: String)] = []
         var next = link < end ? follower(link) : hi
-        for i in lo..<hi {
+        for i in range {
             let unigram = Int(base.load(fromByteOffset: unigramAt + i, as: UInt8.self))
             var cost = unigram + 7 // 0.92 nats of unigram backoff, in eighths of a nat.
             if i == next {
                 cost = min(cost, Int(base.load(fromByteOffset: pairCostsAt + link, as: UInt8.self)))
                 link += 1
                 next = link < end ? follower(link) : hi
+            } else if pairsOnly {
+                continue
             }
             let rank = cost * 256 + unigram
-            guard length(i) > codes.count, length(i) <= codes.count + 8,
-                  best.count < keep || rank < best[keep - 1].rank else { continue }
+            guard best.count < keep || rank < best[keep - 1].rank, lengths.contains(length(i)) else { continue }
             let text = word(i)
             guard allowing(text) else { continue }
             let at = best.firstIndex { rank < $0.rank } ?? best.count
             best.insert((rank, cost, i, text), at: at)
             if best.count > keep { best.removeLast() }
         }
-        guard let neural else { return best.map(\.text) }
-        return neuralCompletions(best, prefix: prefix, previous: previous, neural: neural, allowing: allowing)
+        return best
     }
+
+    /// Whether the strip weighs what an unfinished word may become beside what else the taps
+    /// may spell (`TypingDecoder.unfinished`), however long it is. Hex UA's Ukrainian only:
+    /// other languages offer corrections first and complete up to six letters.
+    var weighsUnfinished: Bool { language == "uk" }
+
+    /// Whether typing `code` takes intent: Ukrainian's ї is held on і and ґ on г, so "їдеш" is
+    /// never a slip for "ідеш". False in other languages, whose accents a fix may still take off.
+    func isChosen(_ code: UInt8) -> Bool {
+        language == "uk" && code != 0 && baseCodes[Int(code)] != code
+    }
+
+    /// The longest prefix the typing model completes without the neural model's odds.
+    var shortPrefix: Int { weighsUnfinished ? 24 : 6 }
 
     /// `best`'s completions with the neural model's odds for each whole word blended in, beside
     /// its own top words that also start with the prefix. The typing model's cost stays the
@@ -644,7 +674,7 @@ nonisolated struct TypingDecoder: Sendable {
     func decide(taps: [CGPoint], typed: String, previous: String?, literalIsValid: Bool, keys: Keys) -> Decision? {
         guard taps.count == typed.count, !typed.isEmpty, let letters = model.encode(typed),
               !letters.contains(where: { $0 == model.apostropheCode }),
-              let costs = Self.tapCostMatrix(taps: taps, model: model, keys: keys, parameters: parameters) else { return nil }
+              let costs = Self.tapCostMatrix(taps: taps, model: model, keys: keys, parameters: parameters, typed: letters) else { return nil }
         let prev = previous.flatMap { model.index(of: $0) }
 
         var literalCost = 0.0
@@ -794,6 +824,81 @@ nonisolated struct TypingDecoder: Sendable {
         return Decision(replacement: replacement, readings: Array(readings.prefix(3)), literalCost: literalCost, neuralDiagnostic: diagnostic, nearMisses: nearMisses)
     }
 
+    /// What the word being typed may become, the likeliest first, on the same scale as
+    /// `decide`'s readings: the words that go on from the taps (as typed, or with slips on
+    /// neighbouring keys; a missing apostrophe is free), and, where the letters are no word and
+    /// a space may be missing, two words the model has as a pair, the second unfinished and
+    /// both as typed ("надобр" -> "на добраніч").
+    /// For the strip only: nothing here is put in by space.
+    func unfinished(
+        taps: [CGPoint], typed: String, previous: String?, keys: Keys, allowing: (String) -> Bool
+    ) -> [Reading] {
+        guard taps.count == typed.count, typed.count >= 2, let letters = model.encode(typed),
+              !letters.contains(where: { $0 == model.apostropheCode }),
+              let costs = Self.tapCostMatrix(taps: taps, model: model, keys: keys, parameters: parameters, typed: letters) else { return [] }
+        let n = costs.count
+        let prev = previous.flatMap { model.index(of: $0) }
+        var best: [String: Double] = [:]
+        /// The words that go on from `range`'s taps, the second of a pair after `first`.
+        func add(_ range: Range<Int>, after before: Int?, first: String? = nil, from cost: Double = 0) {
+            let lead = first.map { $0 + " " } ?? ""
+            // Two letters start too many words for their slips to say much.
+            for start in prefixes(costs, range: range, letters: letters, slips: first == nil && range.count >= 3) {
+                let words = model.likeliest(
+                    in: start.lo..<start.hi, lengths: (start.depth + 1)...255, after: before, keep: 2,
+                    pairsOnly: first != nil, allowing: { allowing(lead + $0) }
+                )
+                for word in words where !neverSuggest.words.contains(word.index) && !neverSuggest.follows(word.index, after: before) {
+                    let total = cost + start.cost + parameters.lmWeight * Double(word.cost) / 8
+                    if total < best[lead + word.text] ?? .infinity { best[lead + word.text] = total }
+                }
+            }
+        }
+        add(0..<n, after: prev)
+        if parameters.splits, n >= 4, model.index(ofCodes: letters) == nil {
+            var typedCost = 0.0
+            for k in 1...(n - 2) {
+                typedCost += costs[k - 1][Int(letters[k - 1])]
+                guard let left = model.index(ofCodes: letters[0..<k]), canStandAlone(left),
+                      !neverSuggest.words.contains(left), !neverSuggest.follows(left, after: prev) else { continue }
+                add(k..<n, after: left, first: model.word(left),
+                    from: typedCost + parameters.lmWeight * lmCost(left, after: prev) + parameters.spaceOmissionCost)
+            }
+        }
+        return best.map { Reading(text: $0.key, cost: $0.value) }
+            .sorted { ($0.cost, $0.text) < ($1.cost, $1.text) }.prefix(4).map { $0 }
+    }
+
+    /// The model's prefixes `costs[range]` may spell, the nearest to the taps first: letter for
+    /// letter, with apostrophes free. `slips` false keeps to the letters typed and their accents.
+    private func prefixes(
+        _ costs: [[Double]], range: Range<Int>, letters: [UInt8], slips: Bool
+    ) -> [(lo: Int, hi: Int, depth: Int, cost: Double)] {
+        typealias Prefix = (lo: Int, hi: Int, depth: Int, cost: Double)
+        var layer: [Prefix] = [(0, model.wordCount, 0, 0)]
+        for tap in range {
+            let typed = model.baseCodes[Int(letters[tap])]
+            var next: [Prefix] = []
+            for state in layer {
+                var starts = [state]
+                if state.depth > 0, let apostrophe = model.apostropheCode {
+                    let (lo, hi) = model.narrow(state.lo, state.hi, depth: state.depth, byte: Int(apostrophe))
+                    if lo < hi { starts.append((lo, hi, state.depth + 1, state.cost)) }
+                }
+                for start in starts {
+                    for code in 1..<costs[tap].count where costs[tap][code] <= parameters.maxTapCost {
+                        guard slips || model.baseCodes[code] == typed else { continue }
+                        let (lo, hi) = model.narrow(start.lo, start.hi, depth: start.depth, byte: code)
+                        if lo < hi { next.append((lo, hi, start.depth + 1, start.cost + costs[tap][code])) }
+                    }
+                }
+            }
+            next.sort { $0.cost < $1.cost }
+            layer = Array(next.prefix(parameters.beam / 2))
+        }
+        return Array(layer.prefix(8))
+    }
+
     /// The text with acute, grave, circumflex and diaeresis marks removed (é -> e, ü -> u),
     /// keeping ñ.
     static func withoutAccents(_ text: String) -> String {
@@ -860,12 +965,14 @@ nonisolated struct TypingDecoder: Sendable {
     /// Isotropic 2D Gaussian per-code tap costs (in nats above each tap's likeliest letter)
     /// shared by `TypingDecoder` and `RetroactiveWordRepair`. `en.hxkg` stays strictly in
     /// `SwipeDecoder`, because swipe-fitted vertical spreads (`sigmaY ~ 0.16`) inflate
-    /// cross-row tap neighbours past `maxTapCost`.
+    /// cross-row tap neighbours past `maxTapCost`. `typed` is the letters the keys resolved:
+    /// one chosen on purpose (`TypingDecoderModel.isChosen`) is only ever read as itself.
     static func tapCostMatrix(
         taps: [CGPoint],
         model: TypingDecoderModel,
         keys: Keys,
-        parameters: Parameters
+        parameters: Parameters,
+        typed: [UInt8] = []
     ) -> [[Double]]? {
         let sx = Double(keys.pitch.width) * parameters.sigmaX
         let sy = Double(keys.pitch.height) * parameters.sigmaY
@@ -874,7 +981,7 @@ nonisolated struct TypingDecoder: Sendable {
         for (c, p) in keys.centres {
             if let code = model.codes[c] { centres[Int(code)] = p }
         }
-        return taps.map { p in
+        return taps.enumerated().map { tap, p in
             var out = centres.map { centre -> Double in
                 guard let c = centre else { return .infinity }
                 let dx = (Double(p.x) - Double(c.x)) / sx
@@ -885,6 +992,9 @@ nonisolated struct TypingDecoder: Sendable {
             for code in out.indices where code > 0 {
                 let base = Int(model.baseCodes[code])
                 if base != code, raw[base].isFinite { out[code] = min(raw[code], raw[base] + parameters.accentCost) }
+            }
+            if typed.indices.contains(tap), model.isChosen(typed[tap]) {
+                for code in out.indices where code != Int(typed[tap]) { out[code] = .infinity }
             }
             let best = out.filter(\.isFinite).min() ?? 0
             for i in out.indices { out[i] -= best }
@@ -1092,7 +1202,7 @@ nonisolated struct TypingDecoder: Sendable {
               let firstCodes = model.encode(first.lowercased()), let secondCodes = model.encode(second.lowercased()),
               let reach = rowCost(of: space, keys: keys), reach <= parameters.mergeReach else { return nil }
         let taps = firstTaps + [space] + secondTaps
-        guard let costs = Self.tapCostMatrix(taps: taps, model: model, keys: keys, parameters: parameters) else { return nil }
+        guard let costs = Self.tapCostMatrix(taps: taps, model: model, keys: keys, parameters: parameters, typed: firstCodes + [0] + secondCodes) else { return nil }
         let prev = previous.flatMap { model.index(of: $0) }
         // The two words as space would leave them: each as typed or its likeliest reading
         // ("i dkdnt" is "I didn't", never "obedient").
@@ -1257,7 +1367,7 @@ extension TypingDecoder {
         guard taps.count == typed.count, !typed.isEmpty, let letters = model.encode(typed),
               !letters.contains(where: { $0 == model.apostropheCode }),
               let codes = model.encode(reading.lowercased()),
-              let costs = Self.tapCostMatrix(taps: taps, model: model, keys: keys, parameters: parameters) else { return false }
+              let costs = Self.tapCostMatrix(taps: taps, model: model, keys: keys, parameters: parameters, typed: letters) else { return false }
         let prev = previous.flatMap { model.index(of: $0) }
         var literalCost = 0.0
         for (i, code) in letters.enumerated() {

@@ -940,6 +940,57 @@ final class AutocorrectEngineTests: XCTestCase {
         XCTAssertEqual(engine.autocorrect.decoder?.model.nextWords(after: "будь", allowing: { _ in true }).first, "ласка")
     }
 
+    /// The strip shows what an unfinished Ukrainian word is becoming, however long it is, beside
+    /// what else the taps may spell, and a missed space with the second word unfinished:
+    /// "надобраніч" is "на добраніч" from "надобр" on, and is never a word of its own.
+    func testUkrainianStripFollowsUnfinishedWords() throws {
+        try useDecoder(.ukrainian)
+        engine.letterOdds = engine.autocorrect.decoder?.model
+        XCTAssertFalse(engine.autocorrect.knowsAsTyped("надобраніч"))
+        for typed in ["надобр", "надобран", "надобрані", "надобраніч"] {
+            XCTAssertTrue(stripAfterTaps(typed).contains("на добраніч"), "\(typed): \(engine.suggestions.map(\.replacement))")
+            tap(.space)
+        }
+        for (typed, word) in [("добран", "добраніч"), ("зателефон", "зателефонувати"), ("домовил", "домовились")] {
+            XCTAssertTrue(stripAfterTaps(typed).contains(word), "\(typed): \(engine.suggestions.map(\.replacement))")
+            tap(.space)
+        }
+        while target.hasText { target.deleteBackward() }
+        typeTaps("надобраніч")
+        for word in ["на", "добраніч"] { typeTaps(word) }
+        XCTAssertEqual(target.text.lowercased(), "на добраніч на добраніч ")
+    }
+
+    /// ї and ґ are held on і and г, so one that was typed was meant: never read as its base
+    /// letter, while a plain і or г still reads as it. The word around it is still fixed and
+    /// completed, and a missing ʼ goes back into rare words too.
+    func testUkrainianKeepsHeldLetters() throws {
+        try useDecoder(.ukrainian)
+        engine.letterOdds = engine.autocorrect.decoder?.model
+        for word in ["ти", "їдеш", "заґуґлити", "їдь", "ґрати", "поїдь", "підїжджаю", "підіжджаю", "заіхав", "україеа"] {
+            typeWord(word)
+            tap(.space)
+        }
+        XCTAssertEqual(target.text.lowercased(), "ти їдеш заґуґлити їдь ґрати поїдь підʼїжджаю підʼїжджаю заїхав україна ")
+        for (typed, base) in [("їде", "іде"), ("їдеш", "ідеш"), ("ґрат", "грати")] {
+            typeWord(typed)
+            XCTAssertFalse(engine.suggestions.contains { $0.replacement.lowercased() == base }, "\(typed) offered \(base)")
+            tap(.space)
+        }
+        typeWord("украї")
+        XCTAssertTrue(engine.suggestions.contains { $0.replacement.lowercased().hasPrefix("україн") }, "\(engine.suggestions.map(\.replacement))")
+    }
+
+    /// Everyday words the dictionary behind the model leaves out are words, in their forms too.
+    func testUkrainianKnowsEverydayWords() throws {
+        try useDecoder(.ukrainian)
+        for word in ["дякс", "лол", "кринж", "крінжово", "вайбу", "мерчу", "донатимо", "задонатити", "пофіксити",
+                     "скролити", "заґуґлити", "шо", "блін", "ніфіга", "тімліда", "тіктоку", "доставка", "добраніч"] {
+            XCTAssertTrue(engine.autocorrect.knowsAsTyped(word), word)
+        }
+        for word in ["незнаю", "звязок", "мясо"] { XCTAssertFalse(engine.autocorrect.knowsAsTyped(word), word) }
+    }
+
     /// Polish types with iOS's pl dictionary, and missing diacritics are the cheapest fix there
     /// is, however many a word lacks ("zolw" -> "żółw", "maly" -> "mały": ł has no
     /// decomposition), as a missing Spanish accent is; other languages keep one edit. The

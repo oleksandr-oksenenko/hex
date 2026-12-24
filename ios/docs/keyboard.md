@@ -374,21 +374,29 @@ phone's dictionary on the simulator, which has no Polish word data, and 0% witho
 With English as the second language, Polish makes 85.0% fewer errors (86.4% alone: English
 takes "cos", "troche", "beda" as its words) and English is unchanged.
 
-Ukrainian (Hex UA) reads `uk.hextm` (150,000 words, 184,081 pairs, 34 letters, 3.60 MB),
-`uk.validb` (290,531 words outside the model, 965,138 bytes) and `uk.capitals` (11,066 words),
-built by `scripts/build-ukrainian-model.py` from six Leipzig Corpora Collection downloads (news
-2022-2024, newscrawl 2018, web 2019, Wikipedia 2021; 81.6M words) and kept only where LibreOffice's
-uk_UA Hunspell dictionary (dict_uk) accepts the word (Settings › Acknowledgements). The model spells
+Ukrainian (Hex UA) reads `uk.hextm` (212,131 words, 435,967 pairs, 34 letters, 6.00 MB),
+`uk.validb` (678,042 words outside the model, 1,989,254 bytes) and `uk.capitals` (36,613 words),
+built by `scripts/build-ukrainian-model.py` from one pinned FineWeb-2 file (690.7M words of web text,
+lines where people talk to each other counted ten times) and kept only where LibreOffice's
+uk_UA Hunspell dictionary (dict_uk) accepts the word (Settings › Acknowledgements) or
+`scripts/uk-extra-words.tsv` lists it: chat and tech words with their forms, and everyday words that
+dictionary rejects. Every word of the first model, built from the Leipzig corpora, is still known. The model spells
 the apostrophe ʼ (U+02BC), the letter iOS 27's Ukrainian key types, and the decoder reads it as an
 apostrophe (`TypingDecoderModel.apostropheCode`): never typed, so "мясо" reads "мʼясо", and a
 swipe never visits it. Hex UA draws Ukrainian's compact rows on every iOS (11, 11 and 9 keys, 29.9 pt
 keycaps on a 402 pt iPhone, Russian's frames), not iOS 27's twelve-key rows: ї is held on і, ґ on г
 and ʼ on є (where iOS 27 puts its ʼ key), and the 123 page keeps its ʼ. ' and ’ (the 123 page, a contact saved as "Мар'яна") read as ʼ
 everywhere a word is looked up (`TypingDecoderModel.encode`, `HexOwnWords.knows`). ї and ґ are read
-from і and г, where they are held; й has its own key. On a synthetic held-out replay
+from і and г, where they are held; й has its own key. One picked from the held menu counts as a tap
+on that key and is only ever read as itself (`TypingDecoderModel.isChosen`), so "їдеш" never becomes
+"ідеш" and the word around it is still corrected and completed. The strip weighs what an unfinished
+word may become, however long it is, beside the decoder's readings, slips and a missed space
+included ("надобр" offers "на добраніч"; `TypingDecoder.unfinished`, `weighsUnfinished`); other
+languages keep corrections first and completions up to six letters. On a synthetic held-out replay
 (2,000 Tatoeba sentences typed with Gaussian noise on the iOS 26 rows, ї and ґ typed on і and г and
-ʼ left out) it makes 81.86% fewer word errors than the raw taps (15.49% to 2.81% WER); typed at the key centres,
-99.69% of words come out right, with 48 of 54 left-out ʼ and 195 of 205 ї and ґ put back. Swipe
+ʼ left out) it makes 87.18% fewer word errors than the raw taps (15.40% to 1.97% WER; 2.51% with the
+first model); typed at the key centres, 99.66% of words come out right (99.56%), and from the second
+letter to the last but one the strip shows the word 54.63% of the time (35.36%). Swipe
 typing reads Ukrainian by default.
 
 ## German spatial autocorrect (Settings › Labs › German spatial autocorrect)

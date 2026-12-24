@@ -285,7 +285,13 @@ struct AcknowledgementsView: View {
             title: "Ukrainian word data",
             body: """
             Ukrainian keyboard language model (uk.hextm), capitalization list (uk.capitals) and \
-            validity list (uk.validb): word and word-pair counts from the Leipzig Corpora Collection's \
+            validity list (uk.validb): word and word-pair counts from one file of FineWeb-2's Ukrainian \
+            web text (ukr_Cyrl/train/004_00003.parquet; Hugging Face, \
+            https://huggingface.co/datasets/HuggingFaceFW/fineweb-2; G. Penedo et al., FineWeb2: One \
+            Pipeline to Scale Them All, 2025), made available under the Open Data Commons Attribution \
+            License 1.0: https://opendatacommons.org/licenses/by/1-0/ and drawn from Common Crawl \
+            (https://commoncrawl.org/terms-of-use). \
+            The validity list also keeps words from the Leipzig Corpora Collection's \
             downloadable Ukrainian corpora (ukr_news_2022 to 2024, ukr_newscrawl_2018, ukr-ua_web_2019 and \
             ukr_wikipedia_2021, 1M sentences each), Leipzig University and the Saxon Academy of Sciences and \
             Humanities in Leipzig: D. Goldhahn, T. Eckart and U. Quasthoff, Building Large Monolingual \
@@ -293,7 +299,7 @@ struct AcknowledgementsView: View {
             https://wortschatz-leipzig.de/en/download \
             Under Creative Commons Attribution 4.0 International: \
             https://creativecommons.org/licenses/by/4.0/ Hex keeps only the words the dictionary below \
-            accepts and stores the frequencies rounded.
+            accepts and a list of its own, and stores the frequencies rounded.
             """
         ),
         Entry(

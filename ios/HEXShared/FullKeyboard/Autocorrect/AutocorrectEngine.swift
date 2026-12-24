@@ -724,7 +724,9 @@ final class AutocorrectEngine {
     /// The strip's candidates for `token` in this language after `autoFix` (already in the
     /// strip), at most `limit`: a learned fix or contraction space won't apply, Spatial
     /// autocorrect's other readings of your taps, spelling guesses for a word the dictionary
-    /// doesn't know (only with `guesses`), then completions.
+    /// doesn't know (only with `guesses`), then completions. Ukrainian weighs completions
+    /// beside the readings instead (`TypingDecoder.unfinished`): a word you haven't finished
+    /// is likelier what it is becoming than a slip of a shorter one.
     ///
     /// `corrects` false (Autocorrect off): completions only, as Apple's keyboard with
     /// Auto-Correction off offers "Imagine" for "im" but not "I'm", and nothing for "teh" or
@@ -762,13 +764,28 @@ final class AutocorrectEngine {
         // A prefix of more than six letters is only completed once the neural model has the
         // word's boundary: its odds rerank the typing model's, which alone stops at six.
         let neural = neuralSnapshot(before: beforeInput, token: token)
-        if pool.count < end, token.count <= (neural == nil ? 6 : 12), let model, model.language == language.rawValue {
+        if pool.count < end, let model, model.language == language.rawValue,
+           token.count <= (neural == nil ? model.shortPrefix : 12) {
             let previous = Self.previousWord(beforeInput ?? "", token: token)
             predictions = (preparedSuggestions?.completions ?? model.completions(
                 of: lower, after: previous, allowing: { mayOffer($0, after: previous) }, neural: neural
             ))
                 .map { Self.matchCase(of: token, onto: stripSpelling(of: $0)) }
-            if autoFix == nil, token.count <= 3, let first = predictions.first(where: { !has($0) }) { pool.append(first) }
+            if model.weighsUnfinished {
+                // What the word may become and what else the taps may spell, in one order.
+                let unfinished = preparedSuggestions?.unfinished
+                    ?? suggestionSearch(token: token, before: beforeInput, predictionModel: model).unfinished
+                let readings = corrects ? decoderDecision(for: token)?.readings ?? [] : []
+                for reading in (unfinished + readings).sorted(by: { $0.cost < $1.cost })
+                where pool.count < end && mayOffer(reading.text, replacing: token)
+                    && (corrects || reading.text.hasPrefix(lower)) {
+                    let text = cased(stripSpelling(of: reading.text), typed: token)
+                    if !has(text), text.caseInsensitiveCompare(token) != .orderedSame { pool.append(text) }
+                }
+                for item in predictions where pool.count < end && !has(item) { pool.append(item) }
+            } else if autoFix == nil, token.count <= 3, let first = predictions.first(where: { !has($0) }) {
+                pool.append(first)
+            }
         }
 
         // Spatial autocorrect's other readings of your taps.
@@ -1441,6 +1458,9 @@ final class AutocorrectEngine {
     /// offers the spaced form itself.
     func usableGuess(_ guess: String, typed token: String, among guesses: [String]) -> String? {
         let plainGuess = SmartPunctuation.plain(guess)
+        // Ukrainian's ї and ґ are typed on purpose (`TypingDecoderModel.isChosen`).
+        func count(_ letter: Character, in text: String) -> Int { text.lowercased().count { $0 == letter } }
+        if language == .ukrainian, "їґ".contains(where: { count($0, in: guess) < count($0, in: token) }) { return nil }
         let isSeparator: (Character) -> Bool = { $0 == " " || $0 == "-" }
         guard plainGuess.contains(where: isSeparator) else {
             let typed = Set(token)

@@ -627,7 +627,7 @@ final class FullKeyboardEngine {
                     TypingLogField("chosen", .string(menu.selectedOption)),
                     TypingLogField("rollover", .bool(true)),
                 ])
-                commitAccentSelection(menu.selectedOption)
+                commitAccentSelection(menu.selectedOption, on: menu.keyFrame)
                 activeAccentMenu = nil
                 activeAccentTouchID = nil
             } else if !commitFlick(touch) {
@@ -928,7 +928,7 @@ final class FullKeyboardEngine {
                     TypingLogField("index", .int(index)),
                     TypingLogField("chosen", .string(chosen)),
                 ])
-                commitAccentSelection(chosen)
+                commitAccentSelection(chosen, on: menu.keyFrame)
             }
             onChange?()
             return
@@ -1323,14 +1323,18 @@ final class FullKeyboardEngine {
         return taps.count == tokenTaps.count && !taps.isEmpty ? taps : nil
     }
 
-    private func commitAccentSelection(_ chosen: String) {
+    private func commitAccentSelection(_ chosen: String, on key: CGRect) {
         countSymbol(chosen)
         spaceBeforeNextWord(chosen)
         if layerState.layer == .letters {
             shift.didType()
         }
         if layerState.layer == .letters, typeHeldMark(chosen) { return }
-        insert(chosen, source: "accent")
+        // Ukrainian types ї and ґ only by holding і and г: a tap on that key, so autocorrect and
+        // the strip still read the word around it (`TypingDecoderModel.isChosen`). Elsewhere a
+        // held accent leaves the word as typed.
+        let tap = layout.language == .ukrainian ? CGPoint(x: key.midX, y: key.midY) : nil
+        insert(chosen, source: "accent", at: tap)
         logState("typed")
     }
 
