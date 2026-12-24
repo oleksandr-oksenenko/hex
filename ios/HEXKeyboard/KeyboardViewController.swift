@@ -22,10 +22,8 @@ final class KeyboardViewController: UIInputViewController {
     private var heightConstraint: NSLayoutConstraint?
     /// The dictation bar's top edge, `barTopInset` below the keyboard's.
     private var barTopConstraint: NSLayoutConstraint?
-    /// A thin material under the surface, mounted only when iOS kept an earlier Hex keyboard on
-    /// screen in this field (`KeyboardsOnScreen`): then Apple's keys may be under this one, and
-    /// through the material they have no shapes. Otherwise Hex allocates no blur view and sits
-    /// clear on iOS's glass panel.
+    /// Cover Apple's leftover keys only while Hex is over another keyboard. Otherwise the
+    /// surface sits directly on iOS's glass panel.
     private var backdrop: KeyboardBackdropView?
     private var didConfigureView = false
     /// Hex's keyboards on screen in this process, over what an earlier process left, and this

@@ -1418,9 +1418,10 @@ show through Hex's translucent ones (every switch in the iOS 27.0 and 27.2 simul
 under a bare clear keyboard extension too; one TestFlight report, build 56, iPhone 17,
 iOS 27.0.1; never in Notes, Safari or Spotlight on an iPhone 17 Pro). Hex can't see the
 app's views, but it can see its own earlier keyboard still on screen in the same field
-(`KeyboardsOnScreen`), and only then draws a thin blurred material under itself
-(`KeyboardBackdropView`), through which Apple's keys are an even, slightly lighter tone
-with no shapes. Opened with Apple's keyboard, or focused by a tap, the same field frees
+(`KeyboardsOnScreen`), and only then draws an opaque cover (`KeyboardBackdropView`).
+It matches the panel over a plain app but can't follow the glass's tint. Blur let emoji
+colours through, and even a 1 pt inset exposed emoji at the edge. Opened with Apple's
+keyboard, or focused by a tap, the same field frees
 Hex as usual and nothing is left behind. The cover follows the keyboard, not the field's
 identifier: leaving the app and coming back, or focusing another field, renames the field
 while Apple's keys stay under the same Hex. It also outlives Hex's process, through the

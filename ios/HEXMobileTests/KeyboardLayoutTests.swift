@@ -1,4 +1,5 @@
 import CoreGraphics
+import UIKit
 import XCTest
 @testable import HEX
 
@@ -3831,25 +3832,27 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertEqual(store.fields, Set(fields.dropFirst()).subtracting([fields[5]]), "one process's own")
     }
 
-    /// Where it shows, the backdrop is a blurred material in the keyboard's own appearance,
-    /// not a fixed colour: a layout iOS leaves behind the keyboard has no shapes through it
-    /// (TestFlight build 56, iOS 27.0.1; iOS 27.0 and 27.2 simulators). Only the dark one is
-    /// shaded, and never opaque.
-    func testBackdropIsAThinMaterialInLightAndDark() {
-        XCTAssertEqual(KeyboardBackdropView.blurStyle(isDark: false), .systemUltraThinMaterialLight)
-        XCTAssertEqual(KeyboardBackdropView.blurStyle(isDark: true), .systemUltraThinMaterialDark)
-        XCTAssertEqual(KeyboardBackdropView.shadeAlpha(isDark: false), 0)
-        XCTAssertGreaterThan(KeyboardBackdropView.shadeAlpha(isDark: true), 0)
-        XCTAssertLessThan(KeyboardBackdropView.shadeAlpha(isDark: true), 0.5)
+    @MainActor
+    func testBackdropIsOpaqueInBothAppearances() throws {
+        let fill = try XCTUnwrap(KeyboardBackdropView().backgroundColor)
+        let light = fill.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        let dark = fill.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+        XCTAssertEqual(light.cgColor.alpha, 1)
+        XCTAssertEqual(dark.cgColor.alpha, 1)
+        XCTAssertNotEqual(light, dark)
     }
 
     /// Every keycap sits on the backdrop on every iPhone width, and so do the strip's Hex mark
     /// and the middle of each suggestion slot on the words' line, so nothing behind the
     /// keyboard shows through a key or a word.
+    @MainActor
     func testBackdropCoversEveryKeycapAndTheStripsLine() {
         for width in portraitWidths {
             let layout = KeyboardLayout(width: width)
-            let outline = KeyboardBackdropView.outline(in: CGRect(x: 0, y: 0, width: width, height: layout.totalHeight))
+            let view = KeyboardBackdropView(frame: CGRect(x: 0, y: 0, width: width, height: layout.totalHeight))
+            let radius = view.layer.cornerRadius
+            let outline = UIBezierPath(roundedRect: view.bounds, byRoundingCorners: [.topLeft, .topRight],
+                                       cornerRadii: CGSize(width: radius, height: radius))
             for key in layout.keys where key.row >= 0 {
                 let frame = key.frame.insetBy(dx: 0.01, dy: 0.01)
                 for corner in [CGPoint(x: frame.minX, y: frame.minY), CGPoint(x: frame.maxX, y: frame.minY),
@@ -3867,39 +3870,15 @@ final class KeyboardLayoutTests: XCTestCase {
         }
     }
 
-    /// The backdrop stays inside Apple's panel and its 1 pt rim: its corners are the panel's
-    /// 26 pt corners, 1 pt in, at the keyboard's own top edge, where the panel's edge is when
-    /// iOS draws nothing above the keyboard. With iOS's 17.5 pt above, the panel is wider still
-    /// at every height. It never draws over the app beside the panel's rounded corners.
-    func testBackdropStaysInsideThePanelsCornersAndRim() {
-        let width: CGFloat = 402
-        let outline = KeyboardBackdropView.outline(in: CGRect(x: 0, y: 0, width: width, height: 247))
-        let radius: CGFloat = 26
-        // Around each corner's centre: inside at 24.9 pt, outside at 25.1 pt (the rim's inner edge).
-        for step in 0 ... 90 {
-            let angle = CGFloat(step) * .pi / 180
-            for (center, sign) in [(CGPoint(x: radius, y: radius), CGFloat(-1)), (CGPoint(x: width - radius, y: radius), CGFloat(1))] {
-                func point(_ r: CGFloat) -> CGPoint { CGPoint(x: center.x + sign * r * cos(angle), y: center.y - r * sin(angle)) }
-                XCTAssertTrue(outline.contains(point(radius - 1.1)), "covers, \(step)° \(sign)")
-                XCTAssertFalse(outline.contains(point(radius - 0.9)), "inside the rim, \(step)° \(sign)")
-            }
-        }
-        // The panel's edge at each height, with and without iOS's own 17.5 pt above the keyboard.
-        for panelTop in [CGFloat(0), -17.5] {
-            func panelInset(atY y: CGFloat) -> CGFloat {
-                let rise = radius + panelTop - y
-                return rise > 0 ? radius - sqrt(radius * radius - rise * rise) : 0
-            }
-            for step in 0 ..< 120 {
-                let y = CGFloat(step) * 0.25 + 0.01
-                let edge = panelInset(atY: y)
-                XCTAssertFalse(outline.contains(CGPoint(x: edge + 0.9, y: y)), "left, y \(y), panel top \(panelTop)")
-                XCTAssertFalse(outline.contains(CGPoint(x: width - edge - 0.9, y: y)), "right, y \(y), panel top \(panelTop)")
-            }
-        }
-        XCTAssertTrue(outline.contains(CGPoint(x: 1.05, y: 246.9)), "down to the bottom")
-        XCTAssertTrue(outline.contains(CGPoint(x: width / 2, y: 1.05)), "up to the rim at the top")
-        XCTAssertFalse(outline.contains(CGPoint(x: width / 2, y: 0.9)), "not over the top rim")
+    @MainActor
+    func testBackdropFillsTheWholePanelExceptItsTopCorners() {
+        let bounds = CGRect(x: 0, y: 0, width: 402, height: 247)
+        let view = KeyboardBackdropView(frame: bounds)
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.layer.frame, bounds)
+        XCTAssertEqual(view.layer.maskedCorners, [.layerMinXMinYCorner, .layerMaxXMinYCorner])
+        XCTAssertEqual(view.layer.cornerCurve, .circular)
+        XCTAssertEqual(view.layer.cornerRadius, 26)
     }
 
     private func describe(_ layout: KeyboardLayout) -> String {
