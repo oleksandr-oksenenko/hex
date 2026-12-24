@@ -224,6 +224,30 @@ autocorrect count (`TypingJournal.allows`). Nothing leaves the iPhone.
   Typing insights lists these dictation fixes with a switch each and the share of
   dictations kept and edited; Delete what Hex learned erases everything,
   including what a running keyboard still holds.
+- **Taught with one tap (Hex UA):** when you replace words Hex dictated, the strip offers
+  "Always write “X” / instead of “Y”" with a **Remember** button
+  (`FullKeyboardView+DictationFix`, a `KeyboardStripNotice`). Up to three words for up to
+  three, however different and however much of the dictation changed; never for new writing
+  around it, added or deleted words, numbers, a change of case or apostrophe alone, or a fix
+  Hex already applies or you switched off. It comes once the word is finished: a space, the
+  cursor leaving it, or 1.5 s without a key. Typing on puts it away, as do 8 s, and it isn't
+  repeated for that correction. After the tap the strip shows "“X” from now on" with **Undo**
+  for 6 s. The strip shows Paste, dictation and Add to vocabulary notices first; its time
+  runs only while it is on screen.
+  `DictationFixFollower` follows the last four dictations in the field, in memory only and
+  with no time limit, by applying each edit to its own copy of the text. An edit the host's
+  shortened context can't explain stops the offers until the text matches again; another
+  field, the keyboard closing, or a send forgets it. `DictationEditTracker` above is
+  unchanged and still learns by itself after two identical fixes.
+  A taught fix (`taughtFixes` in the typing journal) is written at once with its language,
+  applies from the next dictation, and isn't contradicted by leaving the heard words in
+  place. Teaching other words for the same ones, or the fix the other way round, replaces it,
+  and Undo brings the old one back. It applies to what the model heard and again after the
+  style, because you correct what you see and cleanup or custom vocabulary may have changed
+  it; a translation is left alone. ', ’ and ʼ match each other. Typing insights lists it first,
+  marked "Taught", with the usual switch, and Delete what Hex learned erases it.
+  No offer without Full Access (the keyboard can't save it), with Learn how I type off, in
+  fields Hex must not learn from, or from the dictation bar, which has no strip.
 - **Per language (Settings › Labs › Learn each language separately):**
   On by default in Hex UA, so Ukrainian and English fixes stay apart (upstream Hex has it
   off; `experiments.learnPerLanguage`, App Group; an unset switch reads on). Every correction and

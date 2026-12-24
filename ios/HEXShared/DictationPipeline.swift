@@ -397,7 +397,7 @@ nonisolated struct DictationPipeline: Sendable {
             cleaned: cleaned,
             translated: translated,
             translationFailure: outcome.failure,
-            formatted: format(translated ?? cleaned, language: formatLanguage)
+            formatted: format(translated ?? cleaned, language: formatLanguage, isTranslation: translated != nil)
         )
     }
 
@@ -407,7 +407,9 @@ nonisolated struct DictationPipeline: Sendable {
     /// "οδος"), where Swift's `lowercased()` always gives σ, then, in French, the spaces before
     /// `? ! ; :` and inside `« »` that the styles take out (`FrenchSpacing`; Verbatim keeps the
     /// model's).
-    func format(_ text: String, language: String?) -> String {
+    /// Fixes you taught apply after the style, to the words as you saw them when you corrected
+    /// them, and never to a translation, which is in another language.
+    func format(_ text: String, language: String?, isTranslation: Bool = false) -> String {
         let styled = TranscriptFormatter.format(
             text,
             style: style,
@@ -416,7 +418,8 @@ nonisolated struct DictationPipeline: Sendable {
             punctuation: spokenPunctuation,
             endsWithPeriod: endsWithPeriod
         )
-        let spelled = VocabularySpelling.apply(vocabulary + DictationCorrections.spellings(corrections), to: styled)
+        let taught = isTranslation ? styled : DictationCorrections.applyTaught(corrections, to: styled)
+        let spelled = VocabularySpelling.apply(vocabulary + DictationCorrections.spellings(corrections), to: taught)
         let cased = lowercase ? spelled.lowercased(with: nil) : spelled
         return style == .verbatim ? cased : FrenchSpacing.apply(cased, language: language)
     }

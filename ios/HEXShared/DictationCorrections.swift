@@ -4,6 +4,9 @@ import Foundation
 nonisolated struct DictationCorrection: Equatable, Sendable {
     let heard: String
     let meant: String
+    /// You taught it (`TypingJournalTaughtFix`): `heard` is what Hex wrote, whatever it heard, so
+    /// it is applied to the finished text too (`DictationPipeline.format`).
+    var taught = false
 }
 
 /// Applies learned dictation fixes after transcription, with word boundaries and case.
@@ -21,7 +24,7 @@ nonisolated enum DictationCorrections {
         var table: [[String]: String] = [:]
         var longest = 1
         for correction in corrections {
-            let keys = DictationText.words(in: correction.heard).map { DictationText.key($0.text) }
+            let keys = DictationText.words(in: correction.heard).map { DictationText.matchKey($0.text) }
             let meant = correction.meant.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !keys.isEmpty, keys.count <= maxWords, !meant.isEmpty, table[keys] == nil else { continue }
             table[keys] = meant
@@ -41,7 +44,7 @@ nonisolated enum DictationCorrections {
                 guard isJoinedBySpaces(window, in: text) else { continue }
                 let lower = window[0].range.lowerBound
                 var upper = window[count - 1].range.upperBound
-                var keys = window.map { DictationText.key($0.text) }
+                var keys = window.map { DictationText.matchKey($0.text) }
                 var suffix = ""
                 var meant = table[keys]
                 if meant == nil, let last = keys.last, last.count > 2, last.hasSuffix("'s") {
@@ -64,6 +67,16 @@ nonisolated enum DictationCorrections {
         }
         output.append(contentsOf: text[copied...])
         return output
+    }
+
+    /// The taught fixes on the finished text, for words a later step wrote (cleanup, custom
+    /// vocabulary) that the speech model never heard. One whose own words are part of what it
+    /// writes ("york" → "New York") already did its work on the transcript.
+    static func applyTaught(_ corrections: [DictationCorrection], to text: String) -> String {
+        apply(corrections.filter { fix in
+            func keys(_ phrase: String) -> [String] { DictationText.words(in: phrase).map { DictationText.matchKey($0.text) } }
+            return fix.taught && !keys(fix.meant).containsRun(keys(fix.heard))
+        }, to: text)
     }
 
     /// The custom vocabulary terms, then the meant words of learned fixes, without
@@ -129,8 +142,15 @@ nonisolated struct DictationLearnedFix: Equatable, Sendable, Identifiable {
     var meant: String
     var count: Int
     var contradictions: Int
+    /// You taught it with one tap (`TypingJournalTaughtFix`).
+    var taught = false
 
-    var correction: DictationCorrection { DictationCorrection(heard: heard, meant: meant) }
+    var correction: DictationCorrection { DictationCorrection(heard: heard, meant: meant, taught: taught) }
+
+    /// What its switch in Typing insights is saved under.
+    static func id(heard: String, meant: String) -> String {
+        DictationText.phraseKey(heard) + " → " + DictationText.phraseKey(meant)
+    }
 }
 
 /// When a (heard → meant) substitution becomes a fix Hex applies.

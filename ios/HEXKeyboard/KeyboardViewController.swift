@@ -1198,6 +1198,13 @@ final class KeyboardViewController: UIInputViewController {
         }
         textDocumentProxy.insertText(insertion)
         fullKeyboard?.didInsertDictation(insertion, before: context.before ?? "", after: context.after ?? "")
+        // Without what was heard it is a translation: its words teach nothing about the dictation's.
+        if learnsFromDictation, !isSigned, heard != nil {
+            fullKeyboard?.followDictationFixes(
+                insertion, before: context.before ?? "", after: context.after ?? "",
+                language: LanguageLearning.dictationCode(LanguageSettings().effectiveDictationLanguage)
+            )
+        }
         typingLog?.dictation(
             source: source,
             resultID: resultID,

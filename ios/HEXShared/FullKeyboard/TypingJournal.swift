@@ -114,17 +114,20 @@ nonisolated struct TypingJournalSnapshot: Codable, Equatable, Sendable {
     var dictationFixes: [TypingJournalDictationFix] = []
     /// What happened to each dictation (kept, edited, …), without its text.
     var dictationOutcomes: [TypingJournalDictationOutcome] = []
+    /// The dictation fixes you taught, oldest first.
+    var taughtFixes: [TypingJournalTaughtFix] = []
 
     var tapCount: Int { keys.values.reduce(0) { $0 + $1.count } }
 
     var isEmpty: Bool {
         tapCount == 0 && corrections.isEmpty && dictationFixes.isEmpty && dictationOutcomes.isEmpty
+            && taughtFixes.isEmpty
     }
 }
 
 extension TypingJournalSnapshot {
     private enum CodingKeys: String, CodingKey {
-        case keys, corrections, dictationFixes, dictationOutcomes
+        case keys, corrections, dictationFixes, dictationOutcomes, taughtFixes
     }
 
     /// Journals written before dictation learning have only keys and corrections.
@@ -134,7 +137,15 @@ extension TypingJournalSnapshot {
         corrections = try container.decodeIfPresent([TypingJournalCorrection].self, forKey: .corrections) ?? []
         dictationFixes = try container.decodeIfPresent([TypingJournalDictationFix].self, forKey: .dictationFixes) ?? []
         dictationOutcomes = try container.decodeIfPresent([TypingJournalDictationOutcome].self, forKey: .dictationOutcomes) ?? []
+        taughtFixes = try container.decodeIfPresent([TypingJournalTaughtFix].self, forKey: .taughtFixes) ?? []
     }
+}
+
+/// A fix just taught, and the taught ones it took the place of.
+nonisolated struct TaughtDictationFix: Equatable, Sendable {
+    let offer: DictationFixOffer
+    fileprivate let fix: TypingJournalTaughtFix
+    fileprivate let replaced: [TypingJournalTaughtFix]
 }
 
 nonisolated private final class TypingJournalLifecycleObservers {
@@ -500,6 +511,41 @@ final class TypingJournal {
         )
         revision += 1
         scheduleSave()
+    }
+
+    /// Whether Hex already has this fix, or you switched it off.
+    func knows(_ offer: DictationFixOffer) -> Bool {
+        refreshFromDisk(force: true)
+        return snapshot.knowsDictationFix(offer, disabled: settings.disabledDictationFixes, perLanguage: settings.learnsPerLanguage)
+    }
+
+    /// Teaches a fix from the next dictation on, written at once so the app's dictation has it
+    /// too. Returns what taking it back needs.
+    func teach(_ offer: DictationFixOffer) -> TaughtDictationFix {
+        refreshFromDisk(force: true)
+        let fix = TypingJournalTaughtFix(
+            written: offer.written, meant: offer.meant, language: offer.language, at: Date().timeIntervalSince1970
+        )
+        let replaced = snapshot.taughtFixes.filter(fix.replaces)
+        snapshot.taughtFixes.removeAll(where: fix.replaces)
+        snapshot.taughtFixes.append(fix)
+        snapshot.taughtFixes.removeFirst(max(0, snapshot.taughtFixes.count - TypingJournalSnapshot.dictationFixLimit))
+        saveTaughtFixes()
+        return TaughtDictationFix(offer: offer, fix: fix, replaced: replaced)
+    }
+
+    /// Takes a taught fix back, and brings back the ones it took the place of.
+    func forget(_ taught: TaughtDictationFix) {
+        refreshFromDisk(force: true)
+        guard let index = snapshot.taughtFixes.firstIndex(of: taught.fix) else { return }
+        snapshot.taughtFixes.replaceSubrange(index...index, with: taught.replaced)
+        saveTaughtFixes()
+    }
+
+    private func saveTaughtFixes() {
+        revision += 1
+        needsSave = true
+        flush()
     }
 
     /// Coalesces rapid word corrections and tap batches into at most one background write per

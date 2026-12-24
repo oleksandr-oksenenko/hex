@@ -263,6 +263,8 @@ Taps that aren't text: `action`:
   ends it), `dictation_cancel`;
 - `next_keyboard` (strip chip), `globe`, `undo_dictation` (`applied: false` when
   the text had changed), `touches_cancelled` (`count`);
+- `dictation_fix_offer`, `dictation_fix_teach`, `dictation_fix_undo`: "Always write X instead
+  of Y" came up in the strip, was taught, or was taken back (never its words);
 - `typing_model` (`state`: `loaded`, `not_loaded`, `memory_warning`, `yield_dictation`,
   or `resume_dictation`; optional `reason` on failure/warning, `load_ms` on `loaded`,
   and `avail_mb`; zero typed text).

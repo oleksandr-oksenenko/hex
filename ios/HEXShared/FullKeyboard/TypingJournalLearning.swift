@@ -102,6 +102,35 @@ nonisolated struct TypingJournalDictationFix: Codable, Equatable, Sendable {
     }
 }
 
+/// A dictation fix you taught with the strip's "Always write X instead of Y". It needs no
+/// second sighting, and only you take it back: Undo, its switch, or teaching other words for
+/// the same ones.
+nonisolated struct TypingJournalTaughtFix: Codable, Equatable, Sendable {
+    /// The words as Hex wrote them.
+    var written: String
+    var meant: String
+    /// The language it was dictated in (`LanguageLearning.dictationCode`).
+    var language: String?
+    var at: TimeInterval
+
+    var id: String { DictationLearnedFix.id(heard: written, meant: meant) }
+
+    var fix: DictationLearnedFix {
+        DictationLearnedFix(id: id, heard: DictationText.phraseKey(written), meant: meant, count: 0, contradictions: 0, taught: true)
+    }
+
+    /// Whether both fix words of the same language: `other`'s same words, or its fix the other way round.
+    func replaces(_ other: TypingJournalTaughtFix) -> Bool {
+        guard language == nil || other.language == nil || language == other.language else { return false }
+        let mine = Self.matchKey(written), theirs = Self.matchKey(other.written)
+        return mine == theirs || (mine == Self.matchKey(other.meant) && Self.matchKey(meant) == theirs)
+    }
+
+    static func matchKey(_ phrase: String) -> String {
+        DictationText.words(in: phrase).map { DictationText.matchKey($0.text) }.joined(separator: " ")
+    }
+}
+
 nonisolated struct TypingJournalDictationOutcome: Codable, Equatable, Sendable {
     var outcome: DictationOutcome
     var words: Int
@@ -135,23 +164,43 @@ extension TypingJournalSnapshot {
             .sorted { $0.count == $1.count ? $0.label < $1.label : $0.count > $1.count }
     }
 
-    /// Fixes Hex applies to dictation, before the ones you switched off.
+    /// Fixes Hex applies to dictation, before the ones you switched off: the ones you taught,
+    /// newest first, then the ones it learned by itself.
     var learnedDictationFixes: [DictationLearnedFix] {
-        DictationLearningRule.learned(from: dictationFixes)
+        learnedDictationFixes(in: nil)
+    }
+
+    /// `language`'s fixes and the ones never tagged; nil is every language's as one list.
+    private func learnedDictationFixes(in language: String?) -> [DictationLearnedFix] {
+        let own = { (tag: String?) in language == nil || tag == nil || tag == language }
+        let learned = DictationLearningRule.learned(from: dictationFixes.filter { own($0.language) })
+        var seen: Set<String> = []
+        let taught = taughtFixes.reversed().filter { own($0.language) }.map(\.fix).filter { seen.insert($0.id).inserted }
+        return taught + learned.filter { !seen.contains($0.id) }
+    }
+
+    /// Whether a taught `offer` would change nothing: Hex already has that fix for its language,
+    /// or you switched it off.
+    func knowsDictationFix(_ offer: DictationFixOffer, disabled: Set<String>, perLanguage: Bool) -> Bool {
+        if disabled.contains(DictationLearnedFix.id(heard: offer.written, meant: offer.meant)) { return true }
+        return learnedDictationFixes(in: perLanguage ? offer.language : nil).contains { fix in
+            TypingJournalTaughtFix.matchKey(fix.heard) == TypingJournalTaughtFix.matchKey(offer.written)
+                && (fix.meant == offer.meant || (!offer.meant.contains(where: \.isUppercase)
+                    && TypingJournalTaughtFix.matchKey(fix.meant) == TypingJournalTaughtFix.matchKey(offer.meant)))
+        }
     }
 
     /// Every language's learned fixes, one per id: with Learn each language separately on, a
     /// fix made only in one language is listed too, and one made in two is listed once. A
     /// journal with no tagged fixes is the shared list.
     func learnedDictationFixesByLanguage() -> [DictationLearnedFix] {
-        let languages = Set(dictationFixes.compactMap(\.language))
+        let languages = Set(dictationFixes.compactMap(\.language) + taughtFixes.compactMap(\.language))
         guard !languages.isEmpty else { return learnedDictationFixes }
-        var fixes: [DictationLearnedFix] = []
-        var seen: Set<String> = []
+        // The ones you taught lead, newest first whatever their language.
+        var fixes = learnedDictationFixes(in: nil).filter(\.taught)
+        var seen = Set(fixes.map(\.id))
         for language in languages.sorted() {
-            for fix in DictationLearningRule.learned(
-                from: dictationFixes.filter { $0.language == nil || $0.language == language }
-            ) where seen.insert(fix.id).inserted {
+            for fix in learnedDictationFixes(in: language) where seen.insert(fix.id).inserted {
                 fixes.append(fix)
             }
         }
@@ -161,12 +210,7 @@ extension TypingJournalSnapshot {
     /// `language` keeps a dictation's fixes to those made in it and the ones never tagged
     /// (`Learn each language separately`); nil keeps every language's.
     func dictationCorrections(disabled: Set<String>, language: String? = nil) -> [DictationCorrection] {
-        let fixes = if let language {
-            DictationLearningRule.learned(from: dictationFixes.filter { $0.language == nil || $0.language == language })
-        } else {
-            learnedDictationFixes
-        }
-        return fixes.filter { !disabled.contains($0.id) }.map(\.correction)
+        learnedDictationFixes(in: language).filter { !disabled.contains($0.id) }.map(\.correction)
     }
 
     func count(of outcome: DictationOutcome) -> Int {

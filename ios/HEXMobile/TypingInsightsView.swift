@@ -25,7 +25,7 @@ struct TypingInsightsView: View {
                                     .font(.subheadline)
                                     .foregroundStyle(HexTheme.textBase)
                                 Spacer()
-                                Text("\(fix.count)×")
+                                (fix.taught ? Text("Taught") : Text("\(fix.count)×"))
                                     .font(.footnote)
                                     .foregroundStyle(HexTheme.textMuted)
                             }
@@ -122,13 +122,15 @@ struct TypingInsightsView: View {
             : String(localized: "\(taps) taps, \(fixes) typing fixes and \(dictations) dictations learned")
     }
 
-    /// Learned fixes, most used first; each can be switched off. With Learn each language
-    /// separately on, every language's are listed, so a fix only one language learned shows too.
+    /// The fixes you taught, newest first, then the learned ones, most used first; each can be
+    /// switched off. With Learn each language separately on, every language's are listed, so a
+    /// fix only one language learned shows too.
     private var dictationFixes: [DictationLearnedFix] {
         let learned = TypingJournalSettings().learnsPerLanguage
             ? snapshot.learnedDictationFixesByLanguage()
             : snapshot.learnedDictationFixes
-        return Array(learned
+        return learned.filter(\.taught) + Array(learned
+            .filter { !$0.taught }
             .sorted { $0.count == $1.count ? $0.id < $1.id : $0.count > $1.count }
             .prefix(12))
     }

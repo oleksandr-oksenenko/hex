@@ -169,6 +169,11 @@ What the simulator proves and what only a physical iPhone can.
   `textDidChange` after the keyboard's own edits, varies by app and is
   unverified on a physical iPhone; when the context is cut short or missing,
   the dictation is settled on where it was last seen or not learned from.
+- **Taught dictation fixes:** `DictationFixTests` covers when the offer comes and stays away,
+  Remember and Undo, the languages, ʼ, and what the next dictation writes. Correcting,
+  Remember, Undo and the next dictation were also run in the real extension on the simulator
+  (iPhone 18 Pro, iOS 27), in English and Ukrainian, in a `UITextField` that shows its whole
+  text. Apps that show the keyboard only a sentence, and a physical iPhone, are unverified.
 - **Your own words:** `AutocorrectEngineTests`, `LanguageLearningTests` and
   `FullKeyboardEngineTests` cover the sessions counted on the way (across keyboard
   processes, per language, 300 words at most, stale after 60 days, in memory only with

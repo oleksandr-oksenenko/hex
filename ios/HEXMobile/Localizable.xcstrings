@@ -8086,6 +8086,56 @@
           }
         }
       }
+    },
+    "Always write “%@”" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "始终写成“%@”"
+          }
+        }
+      }
+    },
+    "instead of “%@”" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "而不是“%@”"
+          }
+        }
+      }
+    },
+    "Remember" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记住"
+          }
+        }
+      }
+    },
+    "“%@” from now on" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后都写“%@”"
+          }
+        }
+      }
+    },
+    "Taught" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你教的"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

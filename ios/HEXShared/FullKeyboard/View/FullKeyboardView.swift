@@ -76,6 +76,8 @@ final class FullKeyboardView: UIView {
     var vocabularyOffer: VocabularyOffer?
     /// A word just tapped, until it is in the text and the strip can say what became of it.
     var tappedWord: VocabularyOffer?
+    /// The strip's "Always write X instead of Y" for corrected dictations (`FullKeyboardView+DictationFix`).
+    var dictationFix = DictationFixPrompt()
     private var undoHideWork: DispatchWorkItem?
     /// The Hex key was tapped without Full Access: the strip says what dictation needs.
     var showsFullAccessHint = false
@@ -243,6 +245,7 @@ final class FullKeyboardView: UIView {
                 return
             }
             if let offer = self.vocabularyOffer { return self.takeVocabularyOffer(offer) }
+            if self.dictationFixNotice != nil { return self.takeDictationFixNotice() }
             if self.stoppedNotice != nil {
                 self.model.onPasteDictation?()
                 return self.refreshStrip()
@@ -305,6 +308,7 @@ final class FullKeyboardView: UIView {
             }
             self.hideUndo()
             self.vocabularyOffer = nil
+            self.dictationFieldChanged(fromKeys: true)
             self.hideFullAccessHint()
             self.hideAllowPasteHint()
             self.hideModelNotice()
@@ -628,8 +632,10 @@ final class FullKeyboardView: UIView {
             plane.cancelAllTouches()
             engine.configureForField()
             refreshEmojiKey()
+            forgetDictationFixes()
         } else {
             engine.textDidChange()
+            dictationFieldChanged(fromKeys: false)
         }
         // Moved somewhere it can't take the dictation back from: no button that does nothing.
         if let undo = lastDictation, undoPlan(undo) == nil {
@@ -645,6 +651,7 @@ final class FullKeyboardView: UIView {
         stripView.appearing = true
         closeEmojiPanel()
         closeClipboardPanel()
+        forgetDictationFixes()
         refreshLanguageSignals()
         syncSettings()
         engine.settleSymbolRow()
@@ -675,6 +682,7 @@ final class FullKeyboardView: UIView {
     /// Releases transient popups and idle Metal panels when the keyboard hides while keeping the
     /// core key plane and lexicon warm for instant re-appearance.
     func keyboardDidDisappear() {
+        forgetDictationFixes()
         closeEmojiPanel()
         closeClipboardPanel()
         clipboardReader.stopObserving()
@@ -715,6 +723,7 @@ final class FullKeyboardView: UIView {
         engine.commitHangulComposition()
         lastDictation = DictationUndo(text: text, before: before, after: after)
         engine.clearPendingSelectionDictation()
+        dictationFieldChanged(fromKeys: true, dictated: true)
         refreshStrip()
         undoHideWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.hideUndo() }
@@ -944,13 +953,15 @@ final class FullKeyboardView: UIView {
         if hidesWordSuggestions {
             suggestions = suggestions.filter { $0.kind == .revert }
         }
+        let notice = dictationBlockNotice ?? allowPasteNotice ?? vocabularyNotice ?? dictationFixNotice ?? stoppedNotice ?? translationNotice ?? modelNotice
+        dictationFixNoticeDrawn(notice != nil && notice == dictationFixNotice)
         stripView.update(
             suggestions: suggestions,
             showsUndo: lastDictation != nil,
             statusText: status,
             clipboard: clipboardOffer,
             fullAccessHint: showsFullAccessHint && !model.hasFullAccess,
-            notice: dictationBlockNotice ?? allowPasteNotice ?? vocabularyNotice ?? stoppedNotice ?? translationNotice ?? modelNotice,
+            notice: notice,
             showsClipboardHistory: showsClipboardHistoryInStrip
         )
     }
@@ -974,7 +985,7 @@ final class FullKeyboardView: UIView {
     /// The notice's ✕ puts away the notice that shows.
     func dismissStripNotice() {
         if dictationBlockNotice != nil { return model.dismissDictationBlock() }
-        if (allowPasteNotice ?? vocabularyNotice ?? stoppedNotice) == nil, translationNotice != nil {
+        if (allowPasteNotice ?? vocabularyNotice ?? dictationFixNotice ?? stoppedNotice) == nil, translationNotice != nil {
             model.onDismissTranslationNote?()
             return
         }
@@ -1188,7 +1199,7 @@ final class FullKeyboardView: UIView {
         let m = engine.layout.metrics
         let bar = CGRect(x: 0, y: appliedLift, width: bounds.width, height: m.stripTop + m.stripHeight)
         guard bar.contains(point), !showsRecording, emojiPanel == nil, clipboardPanel == nil, styleMenu == nil,
-              !(showsFullAccessHint && !model.hasFullAccess), vocabularyNotice == nil, stoppedNotice == nil, translationNotice == nil,
+              !(showsFullAccessHint && !model.hasFullAccess), vocabularyNotice == nil, dictationFixNotice == nil, stoppedNotice == nil, translationNotice == nil,
               modelNotice == nil
         else { return false }
         return model.stagePhase == .idle || model.stagePhase == .failed
@@ -1368,6 +1379,7 @@ final class FullKeyboardView: UIView {
             }
             if plan.back != 0 { engine.target.adjustTextPosition(byCharacterOffset: plan.back) }
             onUndoDictation?()
+            dictationFix.follower.didUndo()
         } else {
             typingLog?.ui("undo_dictation", [TypingLogField("applied", .bool(false))])
         }

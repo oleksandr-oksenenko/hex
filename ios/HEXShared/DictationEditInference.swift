@@ -43,6 +43,13 @@ nonisolated enum DictationText {
         word.lowercased().replacingOccurrences(of: "’", with: "'")
     }
 
+    /// `key` with Ukrainian's ʼ read as the other apostrophes, for finding a fix's words in a
+    /// text: the speech model and the keys don't always spell them alike. `key` itself names
+    /// the fixes a journal and its switches already hold.
+    static func matchKey(_ word: String) -> String {
+        key(word).replacingOccurrences(of: "\u{02BC}", with: "'")
+    }
+
     /// A phrase's word keys joined by single spaces.
     static func phraseKey(_ phrase: String) -> String {
         words(in: phrase).map { key($0.text) }.joined(separator: " ")
@@ -435,7 +442,7 @@ nonisolated enum DictationEditClassifier {
     }
 
     /// How many of the new words replace the old ones; the rest is new writing.
-    private static func bestLength(old: ArraySlice<String>, new: ArraySlice<String>, fromEnd: Bool) -> Int {
+    static func bestLength(old: ArraySlice<String>, new: ArraySlice<String>, fromEnd: Bool) -> Int {
         let target = DictationText.letters(old.joined())
         var best = 1
         var bestScore = Int.max
@@ -451,7 +458,7 @@ nonisolated enum DictationEditClassifier {
     }
 
     /// Whether a word begins a sentence: after a period, question or exclamation mark, or a line break.
-    private static func isSentenceStart(_ word: DictationWord, in text: String) -> Bool {
+    static func isSentenceStart(_ word: DictationWord, in text: String) -> Bool {
         var index = word.range.lowerBound
         while index > text.startIndex {
             index = text.index(before: index)
@@ -464,7 +471,7 @@ nonisolated enum DictationEditClassifier {
     }
 
     /// A capital that only marks a sentence start isn't part of how you spell the word.
-    private static func normalizedMeant(_ meant: String, sentenceStart: Bool) -> String {
+    static func normalizedMeant(_ meant: String, sentenceStart: Bool) -> String {
         guard sentenceStart, let first = meant.first, first.isUppercase,
               !meant.dropFirst().contains(where: \.isUppercase) else { return meant }
         let firstWord = DictationText.words(in: meant).first.map { DictationText.key($0.text) } ?? ""
